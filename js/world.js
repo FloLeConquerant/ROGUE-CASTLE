@@ -1,6 +1,6 @@
 // Roque Castel — sauvegarde, données, génération des étages, commandes
 'use strict';
-const TS = 16, RH = 17, GAME_ZOOM = 3, FONT = '"Pixelify Sans", monospace';
+const TS = 16, RH = 15, FL = 12, FLY = 192, CHAR_SCALE = 1.3, FONT = '"Pixelify Sans", monospace';
 
 // ---------- Sauvegarde navigateur ----------
 const SAVE_KEY = 'roque-castel-save-v1';
@@ -101,7 +101,7 @@ function genFloor(seed, floor) {
   if (cands[0]) cands[0].type = 'safe';
   shuffle(R, rooms.filter(r => r.type === 'combat')).slice(0, 2).forEach(r => r.type = 'chest');
   for (const r of rooms) {
-    r.w = r.type === 'start' || r.type === 'safe' ? 30 : r.type === 'boss' ? 36 : r.type === 'chest' ? pick(R, [30, 40]) : pick(R, [30, 40, 50, 60]);
+    r.w = 24;
     r.dist = dist2[r.id];
   }
   return FLOORS[key] = { rooms, seed, floor, bossKind: floor % 10 === 0 ? 'geolier' : (R() < 0.5 ? 'ratroi' : 'bourreau') };
@@ -109,73 +109,73 @@ function genFloor(seed, floor) {
 
 // ---------- Construction d'une salle ----------
 function buildRoom(fl, room) {
+  // Salle d'un seul écran : 24 x 15 tuiles, sol sur les rangées 12 à 14
   const R = rngOf(fl.seed, fl.floor, room.id, 'room');
   const w = room.w, h = RH, g = [];
   for (let y = 0; y < h; y++) g.push(new Array(w).fill(-1));
-  for (let x = 0; x < w; x++) { g[0][x] = 0; g[15][x] = 0; g[16][x] = 0; }
+  for (let x = 0; x < w; x++) { g[0][x] = 0; for (let y = FL; y < h; y++) g[y][x] = 0; }
   for (let y = 0; y < h; y++) { g[y][0] = 0; g[y][w - 1] = 0; }
   const cx = Math.floor(w / 2), ex = room.ex, f = fl.floor;
-  if (ex.L !== undefined) for (let y = 11; y <= 14; y++) g[y][0] = -1;
-  if (ex.R !== undefined) for (let y = 11; y <= 14; y++) g[y][w - 1] = -1;
+  if (ex.L !== undefined) for (let y = FL - 4; y < FL; y++) g[y][0] = -1;
+  if (ex.R !== undefined) for (let y = FL - 4; y < FL; y++) g[y][w - 1] = -1;
   if (ex.U !== undefined) for (let x = cx - 2; x <= cx + 1; x++) g[0][x] = -1;
-  if (ex.D !== undefined) for (let x = cx - 2; x <= cx + 1; x++) { g[15][x] = -1; g[16][x] = -1; }
+  if (ex.D !== undefined) for (let x = cx - 2; x <= cx + 1; x++) for (let y = FL; y < h; y++) g[y][x] = -1;
   const plat = (y, x0, x1) => { for (let x = Math.max(1, x0); x <= Math.min(w - 2, x1); x++) if (g[y][x] === -1) g[y][x] = 2; };
-  const reserved = x => x < 7 || x > w - 8 || (x >= cx - 6 && x <= cx + 5);
-  if (ex.U !== undefined) { plat(11, cx - 5, cx + 1); plat(7, cx - 1, cx + 5); plat(3, cx - 3, cx + 2); }
+  const reserved = x => x < 6 || x > w - 7 || (x >= cx - 5 && x <= cx + 4);
+  if (ex.U !== undefined) { plat(8, cx - 5, cx + 1); plat(4, cx - 3, cx + 2); }
   const info = { g, w, h, cx, enemies: [], chests: [], torches: [], npcs: [], breaks: [], decor: [], heal: null, niche: null };
   const t = room.type;
-  if (t === 'boss') { plat(10, 5, 10); plat(10, w - 11, w - 6); plat(6, cx - 3, cx + 2); }
+  if (t === 'boss') { plat(8, 3, 6); plat(8, w - 7, w - 4); }
   else if (t !== 'safe' && t !== 'start') {
-    const np = ri(R, 0, Math.floor(w / 15));
+    const np = ri(R, 0, 2);
     for (let i = 0; i < np; i++) {
-      const x = ri(R, 7, w - 9); if (reserved(x) || reserved(x + 1)) continue;
-      const ph = ri(R, 1, 2); for (let yy = 15 - ph; yy < 15; yy++) { g[yy][x] = 0; g[yy][x + 1] = 0; }
+      const x = ri(R, 6, w - 8); if (reserved(x) || reserved(x + 1)) continue;
+      const ph = ri(R, 1, 2); for (let yy = FL - ph; yy < FL; yy++) { g[yy][x] = 0; g[yy][x + 1] = 0; }
     }
-    const npl = ri(R, 1, Math.max(1, Math.floor(w / 10)));
-    for (let i = 0; i < npl; i++) { const y = ri(R, 9, 11), len = ri(R, 3, 6), x = ri(R, 5, w - 6 - len); plat(y, x, x + len - 1); }
-    if (R() < 0.6) { const y = ri(R, 5, 7), len = ri(R, 3, 5), x = ri(R, 6, w - 7 - len); plat(y, x, x + len - 1); }
+    const npl = ri(R, 1, 2);
+    for (let i = 0; i < npl; i++) { const y = ri(R, 7, 8), len = ri(R, 3, 5), x = ri(R, 4, w - 5 - len); plat(y, x, x + len - 1); }
+    if (R() < 0.5) { const y = 4, len = ri(R, 3, 4), x = ri(R, 5, w - 6 - len); plat(y, x, x + len - 1); }
   }
   // Salle secrète derrière un mur fissuré
   if (t !== 'boss' && t !== 'start' && R() < 0.45) {
     const side = ex.L === undefined ? 'L' : (ex.R === undefined ? 'R' : null);
     if (side) {
-      const x0 = side === 'L' ? 1 : w - 5, wall = side === 'L' ? 5 : w - 6;
-      for (let x = Math.min(x0, wall); x <= Math.max(x0 + 3, wall); x++) g[10][x] = 0;
-      for (let x = x0; x < x0 + 4; x++) for (let y = 11; y <= 14; y++) g[y][x] = -1;
-      for (let y = 11; y <= 14; y++) { g[y][wall] = -1; info.breaks.push({ x: wall, y }); }
-      const nx = (x0 + 2) * TS;
+      const x0 = side === 'L' ? 1 : w - 4, wall = side === 'L' ? 4 : w - 5;
+      for (let x = Math.min(x0, wall); x <= Math.max(x0 + 2, wall); x++) g[FL - 5][x] = 0;
+      for (let x = x0; x < x0 + 3; x++) for (let y = FL - 4; y < FL; y++) g[y][x] = -1;
+      for (let y = FL - 4; y < FL; y++) { g[y][wall] = -1; info.breaks.push({ x: wall, y }); }
+      const nx = (x0 + 1.5) * TS;
       info.niche = { side, x: nx };
-      if (R() < 0.55) info.chests.push({ x: nx, y: 15 * TS, rare: true, coins: ri(R, 12, 20) + f * 2, item: 'up' });
-      else for (let i = 0; i < 6 + f; i++) info.decor.push({ coinPile: true, x: nx - 20 + R() * 40, y: 14 * TS });
+      if (R() < 0.55) info.chests.push({ x: nx, y: FLY, rare: true, coins: ri(R, 12, 20) + f * 2, item: 'up' });
+      else for (let i = 0; i < 6 + f; i++) info.decor.push({ coinPile: true, x: nx - 14 + R() * 28, y: FLY - 8 });
     }
   }
   // Ennemis
   const groundSpot = () => {
-    for (let k = 0; k < 14; k++) { const x = ri(R, 8, w - 9); if (g[14][x] === -1 && g[13][x] === -1 && g[15][x] !== -1 && !(x >= cx - 2 && x <= cx + 1 && ex.D !== undefined)) return x; }
+    for (let k = 0; k < 14; k++) { const x = ri(R, 6, w - 7); if (g[FL - 1][x] === -1 && g[FL - 2][x] === -1 && g[FL][x] !== -1 && Math.abs(x - cx) > 1) return x; }
     return null;
   };
   if (t === 'combat' || t === 'chest') {
-    let n = Math.min(9, 2 + Math.floor(f / 2) + Math.floor(w / 25) + ri(R, 0, 1));
+    let n = Math.min(6, 1 + Math.floor(f / 2) + ri(R, 1, 2));
     if (t === 'chest') n = Math.max(1, n - 2);
     for (let i = 0; i < n; i++) {
       const r = R(), kind = r < 0.38 ? 'rat' : r < 0.66 ? 'bat' : 'skel';
-      if (kind === 'bat') info.enemies.push({ kind, x: ri(R, 7, w - 8) * TS + 8, y: 24 });
-      else { const x = groundSpot(); if (x !== null) info.enemies.push({ kind, x: x * TS + 8, y: 15 * TS - 12 }); }
+      if (kind === 'bat') info.enemies.push({ kind, x: ri(R, 6, w - 7) * TS + 8, y: 26 });
+      else { const x = groundSpot(); if (x !== null) info.enemies.push({ kind, x: x * TS + 8, y: FLY - 14 }); }
     }
   }
   if (t === 'chest' || (t === 'combat' && R() < 0.2)) {
-    let x = groundSpot(); if (x !== null) info.chests.push({ x: x * TS + 8, y: 15 * TS, rare: t === 'chest' && R() < 0.4, coins: ri(R, 6, 12) + f, item: R() < 0.55 ? 'up' : R() < 0.65 ? 'potion' : null });
+    const x = groundSpot(); if (x !== null) info.chests.push({ x: x * TS + 8, y: FLY, rare: t === 'chest' && R() < 0.4, coins: ri(R, 6, 12) + f, item: R() < 0.55 ? 'up' : R() < 0.65 ? 'potion' : null });
   }
   if (t === 'safe') {
-    info.heal = { x: (cx + 5) * TS, y: 15 * TS };
-    const spots = shuffle(R, [4, 8, 12, cx + 9, cx + 12]).slice(0, ri(R, 2, 3));
-    spots.forEach(x => info.npcs.push({ x: x * TS + 8, y: 15 * TS, line: ri(R, 0, 99) }));
+    info.heal = { x: (cx + 4) * TS, y: FLY };
+    const spots = shuffle(R, [4, 7, cx - 4, cx + 7, cx + 9]).slice(0, ri(R, 2, 3));
+    spots.forEach(x => info.npcs.push({ x: x * TS + 8, y: FLY, line: ri(R, 0, 99) }));
   }
-  for (let x = 4; x < w - 4; x += ri(R, 6, 9)) if (g[9][x] === -1) info.torches.push({ x: x * TS + 8, y: 9 * TS });
-  for (let i = 0; i < Math.floor(w / 12); i++) info.decor.push({ k: 'window', x: ri(R, 2, w - 3) * TS, y: ri(R, 3, 6) * TS });
-  for (let i = 0; i < Math.floor(w / 10); i++) info.decor.push({ k: 'chain', x: ri(R, 2, w - 3) * TS + 6, y: TS, len: ri(R, 20, 70) });
-  for (let i = 0; i < Math.floor(w / 8); i++) { const x = ri(R, 2, w - 3); if (g[14][x] === -1 && g[15][x] !== -1) info.decor.push({ k: 'skull', x: x * TS + ri(R, 0, 10), y: 15 * TS - 3 }); }
-  // Tuiles de rendu : mousse sur le dessus, variantes
+  for (let x = 3; x < w - 3; x += ri(R, 5, 7)) if (g[6][x] === -1) info.torches.push({ x: x * TS + 8, y: 6 * TS });
+  for (let i = 0; i < 2; i++) info.decor.push({ k: 'window', x: ri(R, 2, w - 3) * TS, y: ri(R, 2, 3) * TS });
+  for (let i = 0; i < 3; i++) info.decor.push({ k: 'chain', x: ri(R, 2, w - 3) * TS + 6, y: TS, len: ri(R, 20, 60) });
+  for (let i = 0; i < 3; i++) { const x = ri(R, 2, w - 3); if (g[FL - 1][x] === -1 && g[FL][x] !== -1) info.decor.push({ k: 'skull', x: x * TS + ri(R, 0, 10), y: FLY - 3 }); }
   info.tiles = g.map((row, y) => row.map((v, x) => {
     if (v !== 0) return v;
     if (y > 0 && g[y - 1][x] === -1) return 1;

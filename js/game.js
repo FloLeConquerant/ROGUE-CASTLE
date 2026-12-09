@@ -16,10 +16,12 @@ class GameScene extends Phaser.Scene {
     this.dead = false; this.leaving = false; this.boss = null;
     this.registry.set('boss', null);
     const cam = this.cameras.main;
-    const Z = GAME_ZOOM, cw = this.scale.width, ch = this.scale.height;
-    cam.setZoom(Z).setBounds(-48, 0, W + 96, H + 50).setBackgroundColor('#07060f').setRoundPixels(true);
-    // décor du fond (fixe à l'écran, défile en parallaxe)
-    this.bg = this.add.tileSprite(cw / 2 * (1 - 1 / Z), ch / 2 * (1 - 1 / Z), cw / Z + 2, ch / Z + 2, 'bgwall').setOrigin(0).setScrollFactor(0).setDepth(0);
+    // caméra fixe : toute la salle tient à l'écran
+    const cw = this.scale.width, ch = this.scale.height, Z = Math.min(ch / H, cw / W);
+    cam.setZoom(Z).setBackgroundColor('#07060f').setRoundPixels(true).centerOn(W / 2, H / 2);
+    const vw = cw / Z, vh = ch / Z;
+    this.bg = this.add.tileSprite(W / 2 - vw / 2 - 2, H / 2 - vh / 2 - 2, vw + 4, vh + 4, 'bgwall').setOrigin(0).setDepth(0);
+    if (vw > W + 2) { const sh = this.add.graphics().setDepth(27); sh.fillStyle(0x07060f, 0.7).fillRect(W / 2 - vw / 2 - 2, 0, (vw - W) / 2 + 2, H).fillRect(W, 0, (vw - W) / 2 + 2, H); }
     info.decor.forEach(d => {
       if (d.k === 'window') { this.add.image(d.x, d.y, 'window').setDepth(2).setAlpha(0.85); this.add.image(d.x, d.y + 6, 'glow').setTint(0x3ee0b0).setAlpha(0.18).setScale(1.6).setBlendMode('ADD').setDepth(3); }
       else if (d.k === 'chain') this.add.image(d.x, d.y, 'chain').setOrigin(0.5, 0).setDisplaySize(4, d.len).setDepth(3).setAlpha(0.8);
@@ -48,11 +50,10 @@ class GameScene extends Phaser.Scene {
     this.fx = this.add.particles(0, 0, 'px', { speed: { min: 30, max: 120 }, lifespan: 450, scale: { start: 1, end: 0 }, gravityY: 200, emitting: false }).setDepth(30);
     // joueur
     const entry = run.entry || 'start', cx = info.cx;
-    const spawn = { L: [26, 228], R: [W - 26, 228], U: [cx * TS, 22], D: [(cx - 4) * TS + 8, 228] }[entry] || [48, 228];
+    const sy = FLY - 14;
+    const spawn = { L: [24, sy], R: [W - 24, sy], U: [cx * TS, 24], D: [(cx - 4) * TS + 8, sy] }[entry] || [44, sy];
     this.initPlayer(spawn[0], spawn[1]);
     if (entry === 'D') this.player.setVelocityY(-120);
-    cam.startFollow(this.player, true, 0.14, 0.14, 0, 0);
-    cam.centerOn(this.player.x, this.player.y);
     this.ps.face = entry === 'R' ? -1 : 1;
     this.ps.hearts = run.hearts;
     // murs fissurés
@@ -62,7 +63,7 @@ class GameScene extends Phaser.Scene {
     // coffres
     info.chests.forEach((ch, i) => {
       const open = rs.c.includes(i);
-      const s = this.add.image(ch.x, ch.y, open ? 'chestOpen' : 'chest').setOrigin(0.5, 1).setDepth(12);
+      const s = this.add.image(ch.x, ch.y, open ? 'chestOpen' : 'chest').setOrigin(0.5, 1).setDepth(12).setScale(CHAR_SCALE);
       if (ch.rare) s.setTint(0x9fd8ff);
       this.chests.push({ s, d: ch, i, open });
       if (!open) { const g = this.add.image(ch.x, ch.y - 6, 'glow').setTint(ch.rare ? 0x7fd6ff : 0xffd76a).setAlpha(0.25).setBlendMode('ADD').setDepth(11); this.chests[this.chests.length - 1].g = g; }
@@ -75,7 +76,7 @@ class GameScene extends Phaser.Scene {
       this.add.image(info.heal.x, info.heal.y - 14, 'glow').setTint(0x3ee0b0).setAlpha(0.6).setScale(2.4).setBlendMode('ADD').setDepth(25);
       this.npcs = info.npcs.map(n => {
         this.add.image(n.x, n.y - 14, 'chain').setOrigin(0.5, 1).setDisplaySize(3, 40).setDepth(11).setAlpha(0.7);
-        return { s: this.add.image(n.x, n.y, 'prisoner').setOrigin(0.5, 1).setDepth(12).setFlipX(n.x > W / 2), line: n.line, near: false, bubble: null };
+        return { s: this.add.image(n.x, n.y, 'prisoner').setOrigin(0.5, 1).setDepth(12).setScale(CHAR_SCALE).setFlipX(n.x > W / 2), line: n.line, near: false, bubble: null };
       });
     }
     // ennemis
@@ -109,7 +110,7 @@ class GameScene extends Phaser.Scene {
   spawnEnemy(d, idx) {
     const f = this.run.floor, hs = 1 + 0.18 * (f - 1);
     const key = { rat: 'rat1', bat: 'bat1', skel: 'skel1' }[d.kind];
-    const e = this.physics.add.sprite(d.x, d.y, key).setDepth(19);
+    const e = this.physics.add.sprite(d.x, d.y, key).setDepth(19).setScale(CHAR_SCALE);
     this.enemies.add(e);
     e.kind = d.kind; e.idx = idx; e.t = Math.random(); e.kb = 0; e.cd = 0;
     if (d.kind === 'rat') { e.body.setSize(13, 6).setOffset(1, 1); e.hp = 2 * hs; e.spd = 36 + f * 3; e.dir = Math.random() < 0.5 ? -1 : 1; e.label = 'un rat géant'; e.coins = 2; }
@@ -265,7 +266,7 @@ class GameScene extends Phaser.Scene {
   makeCoin(x, y, vx, vy) {
     const c = this.physics.add.image(x, y, 'coin').setDepth(18);
     this.pickups.add(c);
-    c.setVelocity(vx, vy).setBounce(0.45).setDragX(60); c.body.setSize(6, 6);
+    c.setVelocity(vx, vy).setBounce(0.45).setDragX(60).setScale(CHAR_SCALE); c.body.setSize(6, 6);
     c.kind = 'coin'; c.born = this.time.now; c.val = 1;
     return c;
   }
@@ -320,7 +321,7 @@ class GameScene extends Phaser.Scene {
   spawnBoss() {
     const kind = this.fl.bossKind, f = this.run.floor, hs = 1 + 0.15 * (f - 1);
     const fromL = this.room.ex.L !== undefined;
-    const x = fromL ? this.W - 90 : 90;
+    const x = fromL ? this.W - 70 : 70;
     let e;
     if (kind === 'geolier') { e = this.physics.add.sprite(x, 180, 'geolier'); this.enemies.add(e); e.setScale(3); e.body.setSize(14, 19).setOffset(5, 2); e.hp = 120; e.bname = 'Le Geôlier'; }
     else if (kind === 'ratroi') { e = this.physics.add.sprite(x, 200, 'rat1'); this.enemies.add(e); e.setScale(3.2); e.body.setSize(13, 6).setOffset(1, 1); e.hp = 26 * hs; e.bname = 'Le Rat-Roi'; e.crown = this.add.image(x, 180, 'crown').setScale(2).setDepth(20); }
@@ -334,15 +335,15 @@ class GameScene extends Phaser.Scene {
   seal(on) {
     const ex = this.room.ex, w = this.info.w, cx = this.info.cx;
     const put = (x, y) => on ? this.layer.putTileAt(0, x, y) : this.layer.removeTileAt(x, y);
-    if (ex.L !== undefined) for (let y = 11; y <= 14; y++) put(0, y);
-    if (ex.R !== undefined) for (let y = 11; y <= 14; y++) put(w - 1, y);
+    if (ex.L !== undefined) for (let y = FL - 4; y < FL; y++) put(0, y);
+    if (ex.R !== undefined) for (let y = FL - 4; y < FL; y++) put(w - 1, y);
     if (ex.U !== undefined) for (let x = cx - 2; x <= cx + 1; x++) put(x, 0);
-    if (ex.D !== undefined) for (let x = cx - 2; x <= cx + 1; x++) { put(x, 15); put(x, 16); }
+    if (ex.D !== undefined) for (let x = cx - 2; x <= cx + 1; x++) for (let y = FL; y < RH; y++) put(x, y);
   }
   faceTo(e) { const d = Math.sign(this.player.x - e.x) || 1; e.face = d; e.setFlipX(e.kind === 'ratroi' ? d < 0 : d > 0); if (e.kind === 'geolier' || e.kind === 'bourreau') e.setFlipX(d < 0); }
   tele(e, s) { e.setTint(0xff5050); this.time.delayedCall(s * 1000, () => e.active && e.clearTint()); }
   shock(x, dir, spd = 150) {
-    const s = this.physics.add.image(x, 15 * TS - 6, 'shock').setDepth(21);
+    const s = this.physics.add.image(x, FLY - 6, 'shock').setDepth(21);
     this.hazards.add(s); s.body.setAllowGravity(false); s.setVelocityX(dir * spd); s.hurts = true; s.label = 'une onde de choc'; s.isShock = true; s.dir = dir;
     if (dir < 0) s.setFlipX(true);
   }
@@ -352,7 +353,7 @@ class GameScene extends Phaser.Scene {
     Snd.sfx('throw');
   }
   dropRock(x) {
-    const mark = this.add.image(x, 15 * TS - 2, 'glow').setTint(0xff3b3b).setAlpha(0.6).setScale(0.6, 0.25).setDepth(15);
+    const mark = this.add.image(x, FLY - 2, 'glow').setTint(0xff3b3b).setAlpha(0.6).setScale(0.6, 0.25).setDepth(15);
     this.fx.explode(3, x, 18);
     this.time.delayedCall(700, () => {
       mark.destroy(); if (!this.boss || this.dead) return;
@@ -363,7 +364,7 @@ class GameScene extends Phaser.Scene {
     this.minions = this.minions.filter(m => m.active && !m.dead);
     for (let i = 0; i < n && this.minions.length < 4; i++) {
       const x = i % 2 ? 40 : this.W - 40;
-      const m = this.spawnEnemy({ kind, x, y: kind === 'bat' ? 30 : 15 * TS - 12 }, undefined);
+      const m = this.spawnEnemy({ kind, x, y: kind === 'bat' ? 30 : FLY - 14 }, undefined);
       m.coins = 0; if (kind === 'bat') m.state = 'fly';
       this.minions.push(m); this.fx.explode(10, x, m.y);
     }
@@ -396,7 +397,7 @@ class GameScene extends Phaser.Scene {
           Snd.sfx('slam'); this.cameras.main.shake(220, 0.012);
           const r = new Phaser.Geom.Rectangle(e.face > 0 ? e.x : e.x - 50, e.y - 20, 50, 40);
           if (hitTest(r, bodyRect(p))) this.hurtPlayer(e);
-          this.fx.explode(14, e.x + e.face * 30, 15 * TS - 2); this.shock(e.x + e.face * 24, e.face, 170);
+          this.fx.explode(14, e.x + e.face * 30, FLY - 2); this.shock(e.x + e.face * 24, e.face, 170);
           if (ph2) this.shock(e.x - e.face * 24, -e.face, 170);
           e.state = 'rest'; e.st = 0.8; } break;
         case 'squat': if (e.st <= 0) { e.setVelocity(Phaser.Math.Clamp(dx * 1.3, -230, 230), -400); e.state = 'air'; e.st = 0.3; } break;
@@ -447,8 +448,8 @@ class GameScene extends Phaser.Scene {
   }
   makeStairs() {
     const x = this.info.cx * TS;
-    this.add.image(x, 15 * TS - 12, 'glow').setTint(0x3ee0b0).setAlpha(0.5).setScale(2).setBlendMode('ADD').setDepth(9);
-    this.stairs = this.add.image(x, 15 * TS, 'stairs').setOrigin(0.5, 1).setDepth(9);
+    this.add.image(x + 40, FLY - 12, 'glow').setTint(0x3ee0b0).setAlpha(0.5).setScale(2).setBlendMode('ADD').setDepth(9);
+    this.stairs = this.add.image(x + 40, FLY, 'stairs').setOrigin(0.5, 1).setDepth(9);
   }
   nextFloor() {
     if (this.leaving) return; this.leaving = true;
@@ -507,7 +508,7 @@ class GameScene extends Phaser.Scene {
     const p = this.player;
     let verb = null, act = null;
     if (!this.dead && !this.leaving) {
-      if (this.stairs && Math.abs(p.x - this.stairs.x) < 16 && p.y > 15 * TS - 40) { verb = 'Monter'; act = () => this.nextFloor(); }
+      if (this.stairs && Math.abs(p.x - this.stairs.x) < 16 && p.y > FLY - 40) { verb = 'Monter'; act = () => this.nextFloor(); }
       if (!verb && this.npcs) this.npcs.forEach((n, i) => { if (!verb && Math.abs(p.x - n.s.x) < 30) { verb = 'Parler'; act = () => this.talk(n, i); } });
       if (!verb) this.chests.forEach(c => { if (!verb && !c.open && Math.abs(p.x - c.s.x) < 18 && Math.abs(p.y - c.s.y) < 24) { verb = 'Ouvrir'; act = () => this.openChest(c); } });
     }
@@ -525,8 +526,7 @@ class GameScene extends Phaser.Scene {
     this.updateNpcs();
     this.updateAction();
     this.checkExits();
-    const wv = this.cameras.main.worldView;
-    this.bg.tilePositionX = wv.x * 0.5; this.bg.tilePositionY = wv.y * 0.5;
+
   }
 }
 Object.assign(GameScene.prototype, PlayerMixin);

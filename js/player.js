@@ -12,7 +12,7 @@ function statsFromRun(run) {
 }
 const PlayerMixin = {
   initPlayer(x, y) {
-    const p = this.player = this.physics.add.sprite(x, y, 'k_idle').setDepth(20);
+    const p = this.player = this.physics.add.sprite(x, y, 'k_idle').setDepth(20).setScale(CHAR_SCALE);
     p.body.setSize(8, 13).setOffset(2, 3);
     p.setMaxVelocity(400, 420);
     this.ps = Object.assign({ face: 1, inv: 0, rollCd: 0, rolling: 0, atk: 0, atkCd: 0, atkDur: 0.2, coy: 0, buf: 0, drop: 0, lock: 0, comboT: 0, combo: 0, jumps: 0, airRoll: true, jumping: false, anim: 0, wall: 0 }, statsFromRun(Save.data.run));
@@ -25,7 +25,7 @@ const PlayerMixin = {
     if (!this.actT) this.actT = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '7px', color: '#ffe2a8', backgroundColor: '#0b0a14cc', padding: { x: 3, y: 2 } }).setOrigin(0.5, 1).setResolution(4).setDepth(45);
     const touch = document.body.classList.contains('touch');
     this.actT.setVisible(!!verb && !touch);
-    if (verb && this.player) this.actT.setText((touch ? '' : 'E : ') + verb).setPosition(this.player.x, this.player.y - 13);
+    if (verb && this.player) this.actT.setText((touch ? '' : 'E : ') + verb).setPosition(this.player.x, this.player.y - 16);
     if (this.actVerb !== verb) {
       this.actVerb = verb;
       const b = document.getElementById('actb');
@@ -83,9 +83,9 @@ const PlayerMixin = {
       st.atk -= dt;
       const prog = 1 - st.atk / st.atkDur;
       const sl = this.slash;
-      if (st.down) sl.setPosition(p.x, p.y + 10).setAngle(90).setFlipX(false).setFlipY(false);
-      else sl.setPosition(p.x + st.face * 5, p.y - 1).setAngle(0).setFlipX(st.face < 0).setFlipY(st.combo === 1);
-      sl.setScale(st.reach / 20).setAlpha(1 - prog).setVisible(prog < 0.8);
+      if (st.down) sl.setPosition(p.x, p.y + 13).setAngle(90).setFlipX(false).setFlipY(false);
+      else sl.setPosition(p.x + st.face * 6, p.y - 1).setAngle(0).setFlipX(st.face < 0).setFlipY(st.combo === 1);
+      sl.setScale(st.reach / 20 * CHAR_SCALE).setAlpha(1 - prog).setVisible(prog < 0.8);
       if (prog > 0.1 && prog < 0.65) this.attackHits();
       if (st.atk <= 0) sl.setVisible(false);
     }
@@ -107,9 +107,9 @@ const PlayerMixin = {
     if (st.combo === 2 && st.up.lame && this.spawnSpectral) this.spawnSpectral();
   },
   attackRect() {
-    const st = this.ps, p = this.player, r = st.reach;
-    if (st.down) return new Phaser.Geom.Rectangle(p.x - 9, p.y, 18, r + 2);
-    return new Phaser.Geom.Rectangle(st.face > 0 ? p.x - 2 : p.x - r + 2, p.y - 11, r, 20);
+    const st = this.ps, p = this.player, r = st.reach * CHAR_SCALE;
+    if (st.down) return new Phaser.Geom.Rectangle(p.x - 11, p.y, 22, r + 2);
+    return new Phaser.Geom.Rectangle(st.face > 0 ? p.x - 2 : p.x - r + 2, p.y - 14, r, 26);
   },
   attackHits() { if (this.onAttack) this.onAttack(this.attackRect(), this.ps); }
 };
