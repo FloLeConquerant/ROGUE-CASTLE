@@ -210,10 +210,8 @@ class HubScene extends Phaser.Scene {
     this.chest.setTexture('chestOpen'); if (this.chestGlow) this.chestGlow.destroy();
     this.fx.explode(20, this.chestX, 228); Snd.sfx('chest');
     // bonus provisoire, à définir avec flo
-    const r = Math.random(); let msg;
-    if (r < 0.4) { const n = 10 + Math.floor(Math.random() * 21); d.coins += n; msg = '+' + n + ' pièces'; Snd.sfx('coin'); }
-    else if (r < 0.7) { d.pending.push('coeur'); msg = 'Bonus : ' + UPG.coeur.n + ' (+1 cœur pour cette partie)'; Snd.sfx('upgrade'); }
-    else { const ids = availableUpgrades(d.pending).filter(k => !UPG[k].weapon && k !== 'coeur'); const id = pick(Math.random, ids); d.pending.push(id); msg = 'Bonus : ' + UPG[id].n + ' (' + UPG[id].d.toLowerCase() + ')'; Snd.sfx('upgrade'); }
+    let msg;
+    { const ids = availableUpgrades(d.pending).filter(k => !UPG[k].weapon); const id = pick(Math.random, ids); d.pending.push(id); msg = 'Bonus : ' + UPG[id].n + ' (' + UPG[id].d.toLowerCase() + ')'; Snd.sfx('upgrade'); }
     Save.save();
     const t = this.add.text(this.chestX, 200, msg, { fontFamily: FONT, fontSize: '8px', color: '#ffd76a', backgroundColor: '#0b0a14dd', padding: { x: 4, y: 3 }, align: 'center', wordWrap: { width: 160 } }).setOrigin(0.5, 1).setResolution(3).setDepth(45);
     this.tweens.add({ targets: t, y: 186, alpha: 0, delay: 2600, duration: 700, onComplete: () => t.destroy() });
@@ -246,9 +244,10 @@ class UIScene extends Phaser.Scene {
     const W = this.scale.width; this.W = W;
     this.add.image(0, 0, 'vignette').setOrigin(0).setDisplaySize(W, 540).setAlpha(0.9);
     this.hearts = [];
-    this.add.image(30, 70, 'coin').setScale(3);
-    this.coinT = this.add.text(46, 58, '', { fontFamily: FONT, fontSize: '20px', color: '#ffd76a', stroke: '#0b0a14', strokeThickness: 4 });
-    this.floorT = this.add.text(20, 88, '', { fontFamily: FONT, fontSize: '14px', color: '#b9b0e0', stroke: '#0b0a14', strokeThickness: 3 });
+    this.panel = this.add.graphics();
+    this.add.image(32, 76, 'coin').setScale(3.4);
+    this.coinT = this.add.text(50, 62, '', { fontFamily: FONT, fontSize: '24px', color: '#ffd76a', stroke: '#0b0a14', strokeThickness: 5 });
+    this.floorT = this.add.text(18, 96, '', { fontFamily: FONT, fontSize: '15px', color: '#b9b0e0', stroke: '#0b0a14', strokeThickness: 4 });
     this.mapG = this.add.graphics();
     this.bossG = this.add.graphics();
     this.bossT = this.add.text(W / 2, 478, '', { fontFamily: FONT, fontSize: '18px', color: '#ffdddd', stroke: '#0b0a14', strokeThickness: 4 }).setOrigin(0.5, 1);
@@ -273,10 +272,15 @@ class UIScene extends Phaser.Scene {
       this.hk = run.hearts + '/' + run.maxHearts;
       this.hearts.forEach(h => h.destroy());
       this.hearts = [];
-      for (let i = 0; i < run.maxHearts; i++) this.hearts.push(this.add.image(30 + i * 32, 30, i < run.hearts ? 'heart' : 'heartE').setScale(3));
+      for (let i = 0; i < run.maxHearts; i++) this.hearts.push(this.add.image(32 + i * 38, 32, i < run.hearts ? 'heart' : 'heartE').setScale(3.8));
+      this.panel.clear().fillStyle(0x0b0a14, 0.55).fillRoundedRect(8, 8, Math.max(180, 26 + run.maxHearts * 38), 112, 12).lineStyle(2, 0x51497a, 0.6).strokeRoundedRect(8, 8, Math.max(180, 26 + run.maxHearts * 38), 112, 12);
+      if (this.lastHearts !== undefined && run.hearts < this.lastHearts) { const h = this.hearts[run.hearts]; if (h) this.tweens.add({ targets: h, scale: { from: 5.5, to: 3.8 }, duration: 250 }); }
+      if (this.lastHearts !== undefined && run.hearts > this.lastHearts) { const h = this.hearts[run.hearts - 1]; if (h) this.tweens.add({ targets: h, scale: { from: 5.5, to: 3.8 }, duration: 300, ease: 'Back.Out' }); }
+      this.lastHearts = run.hearts;
     }
+    if (this.lastCoins !== Save.data.coins) { if (this.lastCoins !== undefined) this.tweens.add({ targets: this.coinT, scale: { from: 1.25, to: 1 }, duration: 120 }); this.lastCoins = Save.data.coins; }
     this.coinT.setText(Save.data.coins + '');
-    this.floorT.setText('Les Cachots · étage ' + run.floor);
+    this.floorT.setText('Cachots · étage ' + run.floor);
     const key = run.floor + ':' + run.room + ':' + Object.keys(run.rooms).length;
     if (key !== this.key) { this.key = key; drawMap(this.mapG, run, this.W - 92, 64, 18, 12, 6, 76, 50); }
     const b = this.registry.get('boss');

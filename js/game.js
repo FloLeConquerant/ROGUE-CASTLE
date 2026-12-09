@@ -20,7 +20,11 @@ class GameScene extends Phaser.Scene {
     const cw = this.scale.width, ch = this.scale.height, Z = Math.min(ch / H, cw / W);
     cam.setZoom(Z).setBackgroundColor('#07060f').setRoundPixels(true).centerOn(W / 2, H / 2);
     const vw = cw / Z, vh = ch / Z;
-    this.bg = this.add.tileSprite(W / 2 - vw / 2 - 2, H / 2 - vh / 2 - 2, vw + 4, vh + 4, 'bgwall').setOrigin(0).setDepth(0);
+    this.bg = this.add.tileSprite(W / 2 - vw / 2 - 2, H / 2 - vh / 2 - 2, vw + 4, vh + 4, 'bgwall').setOrigin(0).setDepth(0).setTint(0x8a82b0);
+    // grandes arches et lueur de fond pour donner de la profondeur
+    for (let x = -24 + (this.room.id % 3) * 16; x < W; x += 112) this.add.image(x, FLY + 2, 'arch').setOrigin(0, 1).setDepth(1).setAlpha(0.95);
+    this.fogA = this.add.tileSprite(0, FLY - 56, W, 80, 'fog').setOrigin(0).setDepth(26).setAlpha(0.6).setBlendMode('ADD');
+    this.fogB = this.add.tileSprite(0, 10, W, 80, 'fog').setOrigin(0).setDepth(26).setAlpha(0.3).setBlendMode('ADD');
     if (vw > W + 2) { const sh = this.add.graphics().setDepth(27); sh.fillStyle(0x07060f, 0.7).fillRect(W / 2 - vw / 2 - 2, 0, (vw - W) / 2 + 2, H).fillRect(W, 0, (vw - W) / 2 + 2, H); }
     info.decor.forEach(d => {
       if (d.k === 'window') { this.add.image(d.x, d.y, 'window').setDepth(2).setAlpha(0.85); this.add.image(d.x, d.y + 6, 'glow').setTint(0x3ee0b0).setAlpha(0.18).setScale(1.6).setBlendMode('ADD').setDepth(3); }
@@ -37,9 +41,9 @@ class GameScene extends Phaser.Scene {
     this.add.particles(0, 0, 'px', { emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(0, 0, W, H) }, lifespan: 5000, speedX: { min: -6, max: 6 }, speedY: { min: -8, max: 2 }, scale: { start: 0.5, end: 0 }, alpha: { start: 0.6, end: 0 }, tint: 0x6ff7d0, frequency: 260, blendMode: 'ADD' }).setDepth(26);
     // tuiles
     const map = this.make.tilemap({ data: info.tiles, tileWidth: TS, tileHeight: TS });
-    const ts = map.addTilesetImage('tiles', 'tiles', TS, TS, 0, 0);
+    const ts = map.addTilesetImage('tiles2', 'tiles2', TS, TS, 0, 0);
     this.layer = map.createLayer(0, ts, 0, 0).setDepth(10);
-    this.layer.setCollision([0, 1, 2, 3]);
+    this.layer.setCollision([0, 1, 2, 3, 4]);
     this.layer.forEachTile(t => { if (t.index === 2) t.setCollision(false, false, true, false); });
     // groupes
     this.enemies = this.physics.add.group();
@@ -56,6 +60,16 @@ class GameScene extends Phaser.Scene {
     if (entry === 'D') this.player.setVelocityY(-120);
     this.ps.face = entry === 'R' ? -1 : 1;
     this.ps.hearts = run.hearts;
+    if (this.player.preFX) this.player.preFX.addGlow(0x6ff7d0, 1.2, 0, false, 0.1, 4);
+    this.pshadow = this.add.image(0, 0, 'shadow').setDepth(9);
+    // pics
+    this.spikes = info.spikes.map(sp => {
+      for (let i = 0; i < sp.len; i++) this.add.image((sp.x0 + i) * TS, FLY, 'spikes').setOrigin(0, 1).setDepth(12);
+      return new Phaser.Geom.Rectangle(sp.x0 * TS + 2, FLY - 6, sp.len * TS - 4, 6);
+    });
+    // jarres
+    rs.p = rs.p || [];
+    this.pots = info.pots.map((pt, i) => rs.p.includes(i) ? null : { s: this.add.image(pt.x, pt.y, 'pot').setOrigin(0.5, 1).setScale(CHAR_SCALE).setDepth(12), d: pt, i }).filter(Boolean);
     // murs fissurés
     if (!rs.b) info.breaks.forEach(bk => { const s = this.breaks.create(bk.x * TS + 8, bk.y * TS + 8, 'crack'); s.setDepth(10); });
     this.breakHp = 3;
@@ -81,6 +95,9 @@ class GameScene extends Phaser.Scene {
     }
     // ennemis
     info.enemies.forEach((d, i) => { if (!rs.k.includes(i)) this.spawnEnemy(d, i); });
+    // salle verrouillée jusqu'à la défaite des ennemis
+    this.locked = false;
+    if (info.lock && this.enemies.countActive() > 0) this.time.delayedCall(350, () => this.lockRoom());
     // boss
     if (this.room.type === 'boss') {
       if (!rs.h) { this.spawnBoss(); this.seal(true); }
@@ -94,7 +111,7 @@ class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.enemies, this.breaks);
     this.physics.add.collider(this.pickups, this.breaks);
     this.physics.add.overlap(this.player, this.enemies, (pl, e) => { if (!e.dead && !e.harmless) this.hurtPlayer(e); });
-    this.physics.add.overlap(this.player, this.hazards, (pl, h) => { if (h.hurts) this.hurtPlayer(h); });
+    this.physics.add.overlap(this.player, this.hazards, (pl, h) => { if (h.hurts) { const hit = this.ps.inv <= 0; this.hurtPlayer(h); if (h.isOrb && hit) { if (h.g) h.g.destroy(); h.destroy(); } } });
     this.physics.add.overlap(this.player, this.pickups, (pl, o) => this.collect(o));
     // UI, musique, bannière
     if (!this.scene.isActive('UI')) this.scene.launch('UI');
@@ -108,13 +125,19 @@ class GameScene extends Phaser.Scene {
   // ---------- ennemis ----------
   spawnEnemy(d, idx) {
     const f = this.run.floor, hs = 1 + 0.18 * (f - 1);
-    const key = { rat: 'rat1', bat: 'bat1', skel: 'skel1' }[d.kind];
+    const key = { rat: 'rat1', bat: 'bat1', skel: 'skel1', fou: 'fou1', lant: 'lant1' }[d.kind];
     const e = this.physics.add.sprite(d.x, d.y, key).setDepth(19).setScale(CHAR_SCALE);
     this.enemies.add(e);
+    e.shadow = this.add.image(d.x, FLY, 'shadow').setDepth(9).setScale(0.8);
+    e.once('destroy', () => ['shadow', 'glow', 'aura'].forEach(k => e[k] && e[k].active && e[k].destroy()));
     e.kind = d.kind; e.idx = idx; e.t = Math.random(); e.kb = 0; e.cd = 0;
     if (d.kind === 'rat') { e.body.setSize(13, 6).setOffset(1, 1); e.hp = 2 * hs; e.spd = 36 + f * 3; e.dir = Math.random() < 0.5 ? -1 : 1; e.label = 'un rat géant'; e.coins = 2; }
     if (d.kind === 'bat') { e.body.setAllowGravity(false); e.body.setSize(10, 6).setOffset(2, 1); e.hp = 1 * hs; e.state = 'hang'; e.label = 'une chauve-souris'; e.coins = 1; e.setTexture('bat2'); }
     if (d.kind === 'skel') { e.body.setSize(8, 14).setOffset(3, 2); e.hp = 4 * hs; e.state = 'walk'; e.dir = 1; e.label = 'un geôlier squelette'; e.coins = 4; }
+    if (d.kind === 'fou') { e.body.setSize(8, 11).setOffset(2, 2); e.hp = 3 * hs; e.state = 'walk'; e.dir = 1; e.label = 'un prisonnier fou'; e.coins = 3; }
+    if (d.kind === 'lant') { e.body.setAllowGravity(false); e.body.setSize(10, 10).setOffset(1, 1); e.hp = 2.5 * hs; e.state = 'float'; e.cd = 1.5 + Math.random(); e.y0 = d.y; e.label = 'une lanterne spectrale'; e.coins = 4; e.glow = this.add.image(d.x, d.y, 'glow').setTint(0x3ee0b0).setAlpha(0.4).setBlendMode('ADD').setDepth(18); }
+    if (e.preFX) e.preFX.addGlow(d.elite ? 0xd070ff : 0xff3b5a, d.elite ? 2 : 0.8, 0, false, 0.1, 4);
+    if (d.elite) { e.hp *= 2.5; e.coins *= 3; e.setScale(CHAR_SCALE * 1.2); e.elite = true; e.label += ' d\'élite'; e.aura = this.add.image(d.x, d.y, 'glow').setTint(0xb05cff).setAlpha(0.35).setBlendMode('ADD').setDepth(18); }
     return e;
   }
   solidAt(x, y) { const t = this.layer.getTileAtWorldXY(x, y); return !!t && t.index >= 0; }
@@ -164,8 +187,54 @@ class GameScene extends Phaser.Scene {
           if (!e.hitDone && e.st < 0.22) { const r = new Phaser.Geom.Rectangle(e.face > 0 ? e.x : e.x - 26, e.y - 10, 26, 18); if (hitTest(r, bodyRect(p))) this.hurtPlayer(e); e.hitDone = true; }
           if (e.st <= 0) { e.state = 'walk'; e.cd = 1; e.setTexture('skel1'); }
         }
+      } else if (e.kind === 'fou') {
+        if (e.state === 'walk') {
+          if (e.kb <= 0) {
+            if (b.blocked.left) e.dir = 1; if (b.blocked.right) e.dir = -1;
+            if (!this.solidAt(e.x + e.dir * 8, e.y + 12)) e.dir *= -1;
+            e.setVelocityX(e.dir * 20); e.setFlipX(e.dir < 0); e.setTexture(Math.floor(e.t * 4) % 2 ? 'fou1' : 'fou2');
+            if (adx < 110 && Math.abs(dy) < 26 && e.cd <= 0 && !this.dead) { e.state = 'wind'; e.st = 0.5; e.face = Math.sign(dx) || 1; e.setFlipX(e.face < 0); e.setVelocityX(0); e.setTint(0xff7070); Snd.sfx('talk'); }
+          }
+        } else if (e.state === 'wind') { e.st -= dt; e.x += Math.sin(e.t * 80) * 0.6; if (e.st <= 0) { e.state = 'lunge'; e.st = 0.45; e.clearTint(); e.setTexture('fouAtk'); e.setVelocity(e.face * 250, -120); Snd.sfx('swing'); } }
+        else if (e.state === 'lunge') { e.st -= dt; if (e.st <= 0 || b.blocked.left || b.blocked.right) { e.state = 'stun'; e.st = 0.7; e.setVelocityX(0); e.setTexture('fou1'); } }
+        else if (e.state === 'stun') { e.st -= dt; e.setVelocityX(0); if (e.st <= 0) { e.state = 'walk'; e.cd = 1.2; } }
+      } else if (e.kind === 'lant') {
+        const want = Phaser.Math.Clamp(p.x - Math.sign(dx || 1) * 90, 20, this.W - 20);
+        if (e.kb <= 0) e.setVelocity((want - e.x) * 0.9, (e.y0 + Math.sin(e.t * 2) * 10 - e.y) * 2);
+        e.setTexture(Math.floor(e.t * 3) % 2 ? 'lant1' : 'lant2'); e.setFlipX(dx < 0);
+        if (e.state === 'float' && e.cd <= 0 && !this.dead) { e.state = 'charge'; e.st = 0.6; this.tweens.add({ targets: e.glow, alpha: 0.9, scale: 1.6, duration: 300, yoyo: true }); }
+        else if (e.state === 'charge') { e.st -= dt; if (e.st <= 0) { this.fireOrb(e); e.state = 'float'; e.cd = 2.4 - Math.min(1, f * 0.08); } }
       }
+      if (e.shadow) { const fy = this.groundBelow(e.x, e.y); e.shadow.setPosition(e.x, fy).setVisible(fy - e.y < 80).setAlpha(Phaser.Math.Clamp(1 - (fy - e.y) / 90, 0.2, 1)); }
+      if (e.glow) e.glow.setPosition(e.x, e.y);
+      if (e.aura) e.aura.setPosition(e.x, e.y);
     });
+  }
+  groundBelow(x, y) { for (let yy = Math.floor(y / TS) + 1; yy < RH; yy++) { const t = this.layer.getTileAt(Math.floor(x / TS), yy); if (t && t.index >= 0) return yy * TS; } return this.H; }
+  fireOrb(e) {
+    const p = this.player, a = Math.atan2(p.y - e.y, p.x - e.x);
+    const o = this.physics.add.image(e.x, e.y, 'orb').setDepth(21).setBlendMode('ADD').setScale(1.3);
+    this.hazards.add(o); o.body.setAllowGravity(false); o.setVelocity(Math.cos(a) * 95, Math.sin(a) * 95);
+    o.hurts = true; o.label = e.label; o.isOrb = true; o.born = this.time.now;
+    o.g = this.add.image(e.x, e.y, 'glow').setTint(0x3ee0b0).setAlpha(0.5).setScale(0.6).setBlendMode('ADD').setDepth(20);
+    Snd.sfx('throw');
+  }
+  lockRoom() {
+    if (this.dead || this.leaving || this.locked) return;
+    this.locked = true; this.seal(true, true);
+    const ex = this.room.ex, w = this.info.w, cx = this.info.cx;
+    this.barsImgs = [];
+    const add = (x, y, rot) => { const b = this.add.image(x, y, 'bars').setDepth(14).setAngle(rot); this.barsImgs.push(b); this.tweens.add({ targets: b, alpha: { from: 0, to: 1 }, duration: 200 }); };
+    if (ex.L !== undefined) add(8, (FL - 2) * TS, 0);
+    if (ex.R !== undefined) add(w * TS - 8, (FL - 2) * TS, 0);
+    if (ex.U !== undefined) add(cx * TS, 8, 90);
+    if (ex.D !== undefined) add(cx * TS, FLY + 8, 90);
+    Snd.sfx('slam'); this.cameras.main.shake(150, 0.006);
+  }
+  unlockRoom() {
+    this.locked = false; this.seal(false);
+    (this.barsImgs || []).forEach(b => this.tweens.add({ targets: b, alpha: 0, y: b.y - 20, duration: 400, onComplete: () => b.destroy() }));
+    Snd.sfx('upgrade'); this.dropCoins(this.player.x, this.player.y - 30, 4 + this.run.floor);
   }
   hurtEnemy(e, dmg, dir) {
     if (e.dead || !e.active) return;
@@ -174,7 +243,9 @@ class GameScene extends Phaser.Scene {
     this.time.delayedCall(70, () => { if (e.active) { e.clearTint(); if (e.state === 'wind') e.setTint(0xff7070); } });
     if (!e.boss) { e.setVelocity(dir * 130, e.body.allowGravity ? -60 : 0); e.kb = 0.18; if (e.kind === 'bat') e.state = 'fly'; if (e.state === 'wind') { e.state = 'walk'; e.cd = 0.4; } }
     this.fx.explode(5, e.x, e.y);
-    Snd.sfx('hit'); this.hitStop(45);
+    Snd.sfx('hit'); this.hitStop(e.boss ? 35 : 55); this.cameras.main.shake(70, 0.004);
+    const n = this.add.text(e.x + Phaser.Math.Between(-6, 6), e.y - 12, String(Math.max(1, Math.round(dmg * 10))), { fontFamily: FONT, fontSize: '8px', color: dmg >= 1.5 ? '#ffd76a' : '#ffffff', stroke: '#0b0a14', strokeThickness: 2 }).setOrigin(0.5).setResolution(4).setDepth(41);
+    this.tweens.add({ targets: n, y: n.y - 16, alpha: 0, duration: 650, ease: 'Cubic.Out', onComplete: () => n.destroy() });
     if (e.boss) this.registry.set('boss', { name: e.bname, hp: Math.max(0, e.hp), max: e.maxhp });
     if (e.hp <= 0) this.killEnemy(e);
   }
@@ -186,6 +257,7 @@ class GameScene extends Phaser.Scene {
     Snd.sfx('kill');
     this.dropCoins(e.x, e.y - 4, e.coins || 1);
     if (e.crown) e.crown.destroy();
+    for (let i = 0; i < 5; i++) { const w = this.add.image(e.x + Phaser.Math.Between(-6, 6), e.y, 'glow').setTint(0x6ff7d0).setScale(0.12).setBlendMode('ADD').setDepth(31); this.tweens.add({ targets: w, y: w.y - 30 - Math.random() * 20, x: w.x + Phaser.Math.Between(-10, 10), alpha: 0, duration: 700 + Math.random() * 400, onComplete: () => w.destroy() }); }
     if (e.boss) this.bossDefeated(e);
     e.destroy();
   }
@@ -206,6 +278,14 @@ class GameScene extends Phaser.Scene {
       if (hitW) { st.hitSet.add('wall'); this.hitWall(); }
     }
     this.chests.forEach(c => { if (!c.open && hitTest(rect, c.s.getBounds())) this.openChest(c); });
+    this.pots.slice().forEach(pt => { if (hitTest(rect, pt.s.getBounds())) this.breakPot(pt); });
+    this.hazards.getChildren().slice().forEach(h => { if (h.isOrb && hitTest(rect, h.getBounds())) { this.fx.explode(8, h.x, h.y); if (h.g) h.g.destroy(); h.destroy(); Snd.sfx('hit'); } });
+  }
+  breakPot(pt) {
+    this.pots.splice(this.pots.indexOf(pt), 1); this.rs.p.push(pt.i);
+    this.fx.explode(12, pt.s.x, pt.s.y - 6); Snd.sfx('break'); pt.s.destroy();
+    this.dropCoins(pt.s.x, pt.s.y - 8, Phaser.Math.Between(1, 3));
+    if (pt.d.potion) this.heal(1);
   }
   spawnSpectral() {
     const p = this.player, f = this.ps.face;
@@ -330,9 +410,9 @@ class GameScene extends Phaser.Scene {
     this.registry.set('boss', { name: e.bname, hp: e.hp, max: e.maxhp });
     this.time.delayedCall(300, () => { Snd.sfx('roar'); this.cameras.main.shake(500, 0.006); this.game.events.emit('banner', e.bname, kind === 'geolier' ? 'Méga boss — Étage ' + f : 'Gardien de l\'étage ' + f); });
   }
-  seal(on) {
+  seal(on, hidden) {
     const ex = this.room.ex, w = this.info.w, cx = this.info.cx;
-    const put = (x, y) => on ? this.layer.putTileAt(0, x, y) : this.layer.removeTileAt(x, y);
+    const put = (x, y) => { if (!on) return this.layer.removeTileAt(x, y); const t = this.layer.putTileAt(0, x, y); if (hidden) t.setAlpha(0); };
     if (ex.L !== undefined) for (let y = FL - 4; y < FL; y++) put(0, y);
     if (ex.R !== undefined) for (let y = FL - 4; y < FL; y++) put(w - 1, y);
     if (ex.U !== undefined) for (let x = cx - 2; x <= cx + 1; x++) put(x, 0);
@@ -430,6 +510,7 @@ class GameScene extends Phaser.Scene {
   }
   updateHazards() {
     this.hazards.getChildren().slice().forEach(h => {
+      if (h.isOrb) { if (h.g) h.g.setPosition(h.x, h.y); if (this.solidAt(h.x, h.y) || this.time.now - h.born > 5000) { this.fx.explode(6, h.x, h.y); if (h.g) h.g.destroy(); h.destroy(); } return; }
       if (h.isShock) { if (this.solidAt(h.x + h.dir * 7, h.y) || h.x < 0 || h.x > this.W) h.destroy(); }
       else if (h.fall) { if (this.solidAt(h.x, h.y + 5) || h.y > this.H) { this.fx.explode(8, h.x, h.y); if (h.texture.key === 'rock') Snd.sfx('break'); h.destroy(); } }
     });
@@ -513,6 +594,17 @@ class GameScene extends Phaser.Scene {
     this.setAction(verb);
     if (act && this.ctl.pressed('act')) act();
   }
+  updateWorld(dt) {
+    const p = this.player;
+    this.fogA.tilePositionX += dt * 6; this.fogB.tilePositionX -= dt * 3;
+    const fy = this.groundBelow(p.x, p.y);
+    this.pshadow.setPosition(p.x, fy).setAlpha(Phaser.Math.Clamp(1 - (fy - p.y) / 90, 0.15, 1));
+    if (!this.dead && !this.leaving) {
+      const pb = bodyRect(p);
+      for (const r of this.spikes) if (hitTest(r, pb)) { const was = this.ps.inv; this.hurtPlayer({ x: p.x - this.ps.face, label: 'des pics' }); if (!this.dead) { p.setVelocityY(-280); this.ps.lock = 0.15; } break; }
+    }
+    if (this.locked && this.enemies.countActive() === 0) this.unlockRoom();
+  }
   update(time, delta) {
     const dt = Math.min(delta, 50) / 1000;
     this.ctl.update();
@@ -523,6 +615,7 @@ class GameScene extends Phaser.Scene {
     this.updateHazards();
     this.updateNpcs();
     this.updateAction();
+    this.updateWorld(dt);
     this.checkExits();
 
   }

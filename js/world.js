@@ -150,20 +150,39 @@ function buildRoom(fl, room) {
       else for (let i = 0; i < 6 + f; i++) info.decor.push({ coinPile: true, x: nx - 14 + R() * 28, y: FLY - 8 });
     }
   }
+  // Pièges à pics
+  const spiky = new Set(); info.spikes = []; info.pots = [];
+  const floorFree = x => g[FL - 1][x] === -1 && g[FL - 2][x] === -1 && g[FL][x] === 0;
+  if (t === 'combat' && R() < 0.5) {
+    for (let k = 0, n = ri(R, 1, 2); k < 12 && info.spikes.length < n; k++) {
+      const len = ri(R, 2, 3), x0 = ri(R, 5, w - 6 - len);
+      let ok = true; for (let x = x0 - 1; x <= x0 + len; x++) if (!floorFree(x) || spiky.has(x) || Math.abs(x - cx) <= 2) ok = false;
+      if (!ok) continue;
+      for (let x = x0; x < x0 + len; x++) spiky.add(x);
+      info.spikes.push({ x0, len });
+    }
+  }
   // Ennemis
   const groundSpot = () => {
-    for (let k = 0; k < 14; k++) { const x = ri(R, 6, w - 7); if (g[FL - 1][x] === -1 && g[FL - 2][x] === -1 && g[FL][x] !== -1 && Math.abs(x - cx) > 1) return x; }
+    for (let k = 0; k < 14; k++) { const x = ri(R, 6, w - 7); if (floorFree(x) && !spiky.has(x) && Math.abs(x - cx) > 1) return x; }
     return null;
   };
   if (t === 'combat' || t === 'chest') {
     let n = Math.min(6, 1 + Math.floor(f / 2) + ri(R, 1, 2));
     if (t === 'chest') n = Math.max(1, n - 2);
     for (let i = 0; i < n; i++) {
-      const r = R(), kind = r < 0.38 ? 'rat' : r < 0.66 ? 'bat' : 'skel';
-      if (kind === 'bat') info.enemies.push({ kind, x: ri(R, 6, w - 7) * TS + 8, y: 26 });
-      else { const x = groundSpot(); if (x !== null) info.enemies.push({ kind, x: x * TS + 8, y: FLY - 14 }); }
+      const r = R();
+      let kind = r < 0.28 ? 'rat' : r < 0.46 ? 'bat' : r < 0.66 ? 'skel' : r < 0.84 ? 'fou' : 'lant';
+      if (kind === 'fou' && f < 2) kind = 'rat';
+      if (kind === 'lant' && f < 3) kind = 'bat';
+      const elite = f >= 2 && R() < Math.min(0.15, 0.03 * f);
+      if (kind === 'bat') info.enemies.push({ kind, elite, x: ri(R, 6, w - 7) * TS + 8, y: 26 });
+      else if (kind === 'lant') info.enemies.push({ kind, elite, x: ri(R, 6, w - 7) * TS + 8, y: ri(R, 4, 7) * TS });
+      else { const x = groundSpot(); if (x !== null) info.enemies.push({ kind, elite, x: x * TS + 8, y: FLY - 14 }); }
     }
   }
+  info.lock = t === 'combat' && info.enemies.length >= 2 && R() < 0.5;
+  if (t !== 'boss' && t !== 'safe') for (let k = 0, n = ri(R, 0, 3); k < n; k++) { const x = groundSpot(); if (x !== null) info.pots.push({ x: x * TS + 8 + ri(R, -3, 3), y: FLY, potion: R() < 0.1 }); }
   if (t === 'chest' || (t === 'combat' && R() < 0.2)) {
     const x = groundSpot(); if (x !== null) info.chests.push({ x: x * TS + 8, y: FLY, rare: t === 'chest' && R() < 0.4, coins: ri(R, 6, 12) + f, item: R() < 0.55 ? 'up' : R() < 0.65 ? 'potion' : null });
   }
@@ -179,6 +198,7 @@ function buildRoom(fl, room) {
   info.tiles = g.map((row, y) => row.map((v, x) => {
     if (v !== 0) return v;
     if (y > 0 && g[y - 1][x] === -1) return 1;
+    if (y < h - 1 && g[y + 1][x] === -1) return 4;
     return R() < 0.15 ? 3 : 0;
   }));
   return info;

@@ -403,6 +403,7 @@ function makeAllTextures(scene) {
     c.fillStyle = g; c.fillRect(0, 0, w, h);
   });
   makeSceneries(scene);
+  makeExtras(scene);
 }
 
 function sky(c, w, h, stops) {
@@ -524,4 +525,52 @@ function makeSceneries(scene) {
     c.fillStyle = '#3a2418'; for (let x = 24; x < 146; x += 14) c.fillRect(x, 210, 2, 30);
     c.fillStyle = '#2a180e'; c.fillRect(132, 168, 1, 10);
   });
+}
+
+// ---------- Ajouts v0.5 : ennemis, pièges, décor ----------
+SPR.fou1 = ['....kkkk....', '...kFFFFk...', '..kFfkfkFk..', '..kfRffRfk..', '...kfkkfk...', '..kkfffkk...', '.kfkuuuukfk.', 'kf.kuUUuk.fk', '...kuuuuk...', '...kUuuUk...', '...ku..uk...', '..kfk..kfk..', '..kk....kk..'];
+SPR.fou2 = ['....kkkk....', '...kFFFFk...', '..kFfkfkFk..', '..kfRffRfk..', '...kfkkfk...', '..kkfffkk...', '.kfkuuuukfk.', 'kf.kuUUuk.fk', '...kuuuuk...', '...kUuuUk...', '...kuk.uk...', '...kfk.kfk..', '...kk...kk..'];
+SPR.fouAtk = ['............', '....kkkk....', '...kFFFFk...', '..kFfkfkFkk.', '..kfRffRfkfk', '...kfkkfkkfk', '.kkkfffkk.k.', 'kfkuuuuukk..', '...kuUUuk...', '...kuuuuk...', '..ku...uk...', '.kfk....kfk.', '.kk......kk.'];
+SPR.lant1 = ['....kkkk....', '...kddddk...', '..kdeeeedk..', '.kdeEwwEedk.', '.kdewkkwedk.', '.kdeeeeeedk.', '.kdeEkkEedk.', '..kdeeeedk..', '...kddddk...', '....kddk....', '...k.kk.k...', '..k......k..'];
+SPR.lant2 = ['....kkkk....', '...kddddk...', '..kdeeeedk..', '.kdeEwwEedk.', '.kdewkkwedk.', '.kdeeeeeedk.', '.kdeEkkEedk.', '..kdeeeedk..', '...kddddk...', '....kddk....', '....kkkk....', '...k....k...'];
+SPR.orb = ['.kEEk.', 'kEeeEk', 'Eewe eE'.replace(' ', 'e'), 'EeeeeE', 'kEeeEk', '.kEEk.'];
+SPR.pot = ['...kkkk...', '..kBbbBk..', '...kbbk...', '..kbbbbk..', '.kbybbybk.', 'kbbbbbbbbk', 'kbBbbbbBbk', 'kbbbbbbbbk', '.kbBBBBbk.', '..kkkkkk..'];
+function makeExtras(scene) {
+  ['fou1', 'fou2', 'fouAtk', 'lant1', 'lant2', 'orb', 'pot'].forEach(k => texFromRows(scene, k, SPR[k]));
+  canvasTex(scene, 'spikes', 16, 8, (c) => {
+    for (let i = 0; i < 4; i++) { const x = i * 4; c.fillStyle = '#0b0a14'; c.beginPath(); c.moveTo(x, 8); c.lineTo(x + 2, 0); c.lineTo(x + 4, 8); c.fill(); c.fillStyle = '#c9cfe6'; c.fillRect(x + 2, 2, 1, 5); c.fillStyle = '#8a91b4'; c.fillRect(x + 1, 5, 1, 3); }
+    c.fillStyle = '#ff5a6e'; c.fillRect(2, 1, 1, 1); c.fillRect(10, 1, 1, 1);
+  });
+  canvasTex(scene, 'bars', 16, 64, (c) => {
+    c.fillStyle = '#0b0a14'; c.fillRect(0, 0, 16, 64);
+    c.clearRect(0, 4, 16, 60);
+    for (let x = 1; x < 16; x += 5) { c.fillStyle = '#0b0a14'; c.fillRect(x - 1, 0, 4, 64); c.fillStyle = '#6d7396'; c.fillRect(x, 0, 2, 62); c.fillStyle = '#9aa2c4'; c.fillRect(x, 0, 1, 62); c.fillStyle = '#c9cfe6'; c.fillRect(x, 58, 2, 6); }
+    c.fillStyle = '#4d5277'; c.fillRect(0, 20, 16, 3); c.fillRect(0, 42, 16, 3);
+  });
+  // grandes arches du fond
+  canvasTex(scene, 'arch', 96, 200, (c) => {
+    const R = seeded(5);
+    c.fillStyle = '#100c20'; c.fillRect(0, 0, 14, 200); c.fillRect(82, 0, 14, 200);
+    c.beginPath(); c.moveTo(0, 60); c.quadraticCurveTo(48, -10, 96, 60); c.lineTo(96, 0); c.lineTo(0, 0); c.fill();
+    c.fillStyle = '#1c1636'; c.fillRect(2, 0, 3, 200); c.fillRect(84, 0, 3, 200);
+    c.strokeStyle = 'rgba(62,224,176,0.25)'; c.lineWidth = 1; c.beginPath(); c.moveTo(13.5, 200); c.lineTo(13.5, 60); c.quadraticCurveTo(48, 6, 82.5, 60); c.stroke();
+    for (let y = 8; y < 200; y += 10) { c.fillStyle = '#0a0816'; c.fillRect(0, y, 14, 1); c.fillRect(82, y, 14, 1); }
+    for (let i = 0; i < 14; i++) { c.fillStyle = 'rgba(47,191,154,0.18)'; const x = R() < 0.5 ? 2 + R() * 10 : 84 + R() * 10; c.fillRect(x, 60 + R() * 140, 1, 2 + R() * 8); }
+  });
+  canvasTex(scene, 'fog', 256, 80, (c) => {
+    const R = seeded(13);
+    for (let i = 0; i < 30; i++) { const x = R() * 256, y = 32 + R() * 16, rw = 14 + R() * 14; for (const dx of [-256, 0, 256]) { const g = c.createRadialGradient(x + dx, y, 0, x + dx, y, rw); g.addColorStop(0, 'rgba(120,90,200,0.16)'); g.addColorStop(1, 'rgba(120,90,200,0)'); c.fillStyle = g; c.fillRect(x + dx - rw, y - rw, rw * 2, rw * 2); } }
+    c.globalCompositeOperation = 'destination-in';
+    const v = c.createLinearGradient(0, 0, 0, 80); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(0.5, 'rgba(0,0,0,1)'); v.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = v; c.fillRect(0, 0, 256, 80); c.globalCompositeOperation = 'source-over';
+  });
+  canvasTex(scene, 'shadow', 16, 4, (c) => { c.fillStyle = 'rgba(0,0,0,0.45)'; c.beginPath(); c.ellipse(8, 2, 8, 2, 0, 0, 7); c.fill(); });
+  // tuile 4 : dessous ombré d'un bloc
+  const tt = scene.textures.get('tiles'), src = tt.getSourceImage();
+  const nt = scene.textures.createCanvas('tiles2', 80, 16), c = nt.getContext();
+  c.drawImage(src, 0, 0);
+  c.drawImage(src, 0, 0, 16, 16, 64, 0, 16, 16);
+  c.fillStyle = 'rgba(5,3,12,0.55)'; c.fillRect(64, 11, 16, 5); c.fillStyle = '#0b0a14'; c.fillRect(64, 15, 16, 1);
+  c.fillStyle = '#2fbf9a'; c.fillRect(69, 15, 1, 1); c.fillRect(75, 15, 1, 1);
+  nt.refresh();
 }
