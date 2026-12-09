@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Roque Castel est un prototype de jeu vidéo roguelike 2D en pixel art, jouable dans le navigateur. Un petit chevalier explore les cachots d'un château nocturne généré au hasard, combat rats, chauves-souris et squelettes, ouvre des coffres et affronte des boss. Ambiance sombre violette et vert émeraude, façon metroidvania, avec clavier, manette ou boutons tactiles.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: un jeu sombre et nocturne, présenté comme une borne d'arcade dans la nuit
    IDEA: le cadre d'un vieux vitrail de château autour de l'écran de jeu
@@ -33,6 +33,7 @@ body.touch #touch{display:block}
 #touch .x{right:calc(230px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:60px;height:60px;font-size:12px;opacity:.6}
 #touch .x.ready{opacity:1;background:rgba(255,179,71,.45);border-color:#ffb347;color:#fff}
 #touch .p{left:50%;margin-left:-22px;top:calc(8px + env(safe-area-inset-top));width:44px;height:44px;border-radius:10px;font-size:13px}
+body.nopause #touch .p{display:none}
 body.touch::before{content:'Tourne ton téléphone pour jouer en grand';position:fixed;top:calc(70px + env(safe-area-inset-top));left:0;right:0;text-align:center;color:#8f86b8;font-size:15px;display:none}
 @media (orientation:portrait){body.touch::before{display:block}#touch button{margin-bottom:60px}#touch .p{margin-bottom:0}}
 </style>

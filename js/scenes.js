@@ -49,8 +49,8 @@ class BootScene extends Phaser.Scene {
   create() {
     makeAllTextures(this);
     Save.load(); Snd.on = Save.data.sound;
-    const go = () => { const l = document.getElementById('loading'); if (l) l.remove(); this.scene.start('Title'); };
-    if (document.fonts && document.fonts.load) Promise.race([document.fonts.load('16px "Pixelify Sans"'), new Promise(r => setTimeout(r, 2500))]).then(go, go);
+    const go = () => { const l = document.getElementById('loading'); if (l) l.remove(); this.scene.launch('Talk'); this.scene.start('Title'); };
+    if (document.fonts && document.fonts.load) Promise.race([Promise.all([document.fonts.load('16px "Pixelify Sans"'), document.fonts.load('700 16px "Cinzel"')]), new Promise(r => setTimeout(r, 2500))]).then(go, go);
     else go();
   }
 }
@@ -68,7 +68,7 @@ class TitleScene extends Phaser.Scene {
     for (let i = 0; i < 6; i++) { const g = this.add.image(196 + Math.random() * 100, 90 + Math.random() * 80, 'glow').setTint(0xffb347).setScale(0.25).setAlpha(0).setBlendMode('ADD'); this.wins.push(g); }
     this.time.addEvent({ delay: 900, loop: true, callback: () => { const g = pick(Math.random, this.wins); this.tweens.add({ targets: g, alpha: { from: 0, to: 0.9 }, duration: 600, yoyo: true, hold: 900 }); } });
     this.add.particles(0, 0, 'px', { emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(100, 190, 280, 80) }, lifespan: 4000, speedY: { min: -12, max: -4 }, speedX: { min: -4, max: 4 }, scale: { start: 0.6, end: 0 }, alpha: { start: 0.8, end: 0 }, tint: 0x6ff7d0, frequency: 120, blendMode: 'ADD' });
-    const title = this.add.text(240, 46, 'Roque Castel', { fontFamily: FONT, fontSize: '40px', color: '#e9e2ff', stroke: '#1a0f38', strokeThickness: 6 }).setOrigin(0.5).setResolution(3);
+    const title = this.add.text(240, 46, 'Roque Castel', { fontFamily: TFONT, fontSize: '38px', fontStyle: '700', color: '#e9e2ff', stroke: '#1a0f38', strokeThickness: 5 }).setOrigin(0.5).setResolution(3);
     title.setShadow(0, 0, '#3ee0b0', 10, true, true);
     this.tweens.add({ targets: title, y: 50, duration: 2200, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     this.add.text(240, 74, 'Un petit chevalier, un immense château', { fontFamily: FONT, fontSize: '9px', color: '#b9b0e0', stroke: '#0b0a14', strokeThickness: 3 }).setOrigin(0.5).setResolution(3);
@@ -89,7 +89,7 @@ class TitleScene extends Phaser.Scene {
     ], { gap: 14, size: 11 });
     const touch = document.body.classList.contains('touch');
     this.add.text(240, Math.min(260, 270 - top - 8), touch ? 'Touchez un choix pour commencer' : 'Flèches : bouger · ↑ : sauter · X : épée · C : roulade · E : action · Échap : carte', { fontFamily: FONT, fontSize: '7px', color: '#8f86b8' }).setOrigin(0.5).setResolution(3);
-    if (d.coins || d.deaths) this.add.text(8, top + 6, d.coins + ' pièces · ' + d.deaths + ' morts' + (d.wins ? ' · ' + d.wins + ' victoire' + (d.wins > 1 ? 's' : '') : ''), { fontFamily: FONT, fontSize: '7px', color: '#8f86b8' }).setResolution(3);
+    if (d.souls || d.deaths) this.add.text(8, top + 6, (d.souls || 0) + ' âmes · ' + d.deaths + ' morts' + (d.wins ? ' · ' + d.wins + ' victoire' + (d.wins > 1 ? 's' : '') : ''), { fontFamily: FONT, fontSize: '7px', color: '#8f86b8' }).setResolution(3);
     Snd.play('title');
     cam.fadeIn(500, 0, 0, 0);
   }
@@ -116,29 +116,20 @@ class HubScene extends Phaser.Scene {
     });
     this.add.image(132, 180, 'flame').setDepth(5);
     this.add.image(392, 190, 'gflame').setScale(1.4).setDepth(5); this.add.image(474, 190, 'gflame').setScale(1.4).setDepth(5);
-    // marchand derrière son comptoir
-    this.merchant = this.add.image(112, 207, 'merchant').setOrigin(0.5, 1).setScale(1.3).setDepth(6);
-    this.tweens.add({ targets: this.merchant, y: 206, duration: 900, yoyo: true, repeat: -1 });
-    const gfx = this.add.graphics().setDepth(7);
-    gfx.fillStyle(0x8a5a3a).fillRect(18, 202, 132, 5); gfx.fillStyle(0x5b3b2a).fillRect(20, 207, 128, 33);
-    gfx.fillStyle(0x3a2418); for (let x = 24; x < 146; x += 14) gfx.fillRect(x, 210, 2, 30);
+    // la Veilleuse et l'autel des âmes (le marchand s'est installé dans le château)
+    this.altarX = 96;
+    this.add.image(this.altarX, 240, 'soulAltar').setOrigin(0.5, 1).setDepth(7);
+    this.keeper = this.add.image(this.altarX - 40, 240, 'keeper').setOrigin(0.5, 1).setDepth(6).setScale(1.2);
+    this.tweens.add({ targets: this.keeper, y: 238, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    for (const dx of [-14, 14]) { const f = this.add.image(this.altarX + dx, 206, 'gflame').setDepth(8); this.tweens.add({ targets: f, scaleY: { from: 0.9, to: 1.3 }, duration: 160, yoyo: true, repeat: -1 }); }
+    this.add.image(this.altarX, 215, 'glow').setTint(0x3ee0b0).setAlpha(0.45).setScale(1.4).setBlendMode('ADD').setDepth(25);
+    this.add.particles(this.altarX, 210, 'soul', { speedY: { min: -18, max: -8 }, speedX: { min: -6, max: 6 }, lifespan: 1800, scale: { start: 0.5, end: 0 }, alpha: { start: 0.8, end: 0 }, frequency: 500, blendMode: 'ADD' }).setDepth(9);
     // sol
     const ground = this.add.rectangle(240, 255, 520, 30).setVisible(false); this.physics.add.existing(ground, true);
     const d = Save.data;
-    // offres du jour
-    const owned = d.pending.slice();
-    const offers = shuffle(Math.random, availableUpgrades(owned).filter(k => !(UPG[k].weapon && owned.some(o => UPG[o].weapon)))).slice(0, 3);
-    this.items = offers.map((id, i) => {
-      const x = 38 + i * 26, u = UPG[id];
-      const s = this.add.image(x, 194, 'ic_' + id).setScale(0.75).setDepth(9);
-      this.tweens.add({ targets: s, y: 191, duration: 700 + i * 90, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-      const pt = this.add.text(x, 210, u.p + '', { fontFamily: FONT, fontSize: '7px', color: '#ffd76a', stroke: '#0b0a14', strokeThickness: 2 }).setOrigin(0.5, 0).setResolution(3).setDepth(9);
-      return { id, s, pt, x, sold: false };
-    });
-    this.tip = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '8px', color: '#efeaff', backgroundColor: '#0b0a14dd', padding: { x: 4, y: 3 }, align: 'center', wordWrap: { width: 160 } }).setOrigin(0.5, 1).setResolution(3).setDepth(40).setVisible(false);
-    // panneau d'infos
-    this.add.image(14, top + 14, 'coin').setScale(1.5).setDepth(40);
-    this.coinT = this.add.text(24, top + 8, '', { fontFamily: FONT, fontSize: '10px', color: '#ffd76a', stroke: '#0b0a14', strokeThickness: 3 }).setResolution(3).setDepth(40);
+    // panneau d'infos : âmes gardées pour toujours
+    this.add.image(14, top + 14, 'soul').setScale(0.9).setDepth(40);
+    this.coinT = this.add.text(24, top + 8, '', { fontFamily: FONT, fontSize: '10px', color: '#9ff7e0', stroke: '#0b0a14', strokeThickness: 3 }).setResolution(3).setDepth(40);
     this.infoT = this.add.text(8, top + 22, '', { fontFamily: FONT, fontSize: '7px', color: '#b9b0e0', stroke: '#0b0a14', strokeThickness: 2 }).setResolution(3).setDepth(40);
     // coffre devant le château : un bonus aléatoire par partie
     this.chestX = 340;
@@ -147,60 +138,43 @@ class HubScene extends Phaser.Scene {
     this.fx = this.add.particles(0, 0, 'px', { speed: { min: 30, max: 120 }, lifespan: 500, scale: { start: 1, end: 0 }, gravityY: 200, tint: 0xffd76a, emitting: false }).setDepth(30);
     this.initPlayer(200, 228);
     this.physics.add.collider(this.player, ground);
-    this.bubbleT = null;
-    this.time.delayedCall(700, () => this.say(this.greeting()));
+    this.game.events.emit('hush'); this.game.events.emit('uncard');
+    this.time.delayedCall(800, () => this.say(this.greeting()));
     this.nearT = 0;
     Snd.play('hub');
     if (!d.intro) {
       d.intro = true; Save.save();
-      const box = this.add.text(240, Math.max(70, top + 50), "On raconte tant de légendes sur ce château…\nLe lieu le plus mystique et le plus étrange du monde.\nToi, petit chevalier, tu veux le voir de tes propres yeux.", { fontFamily: FONT, fontSize: '9px', color: '#efeaff', backgroundColor: '#0b0a14cc', padding: { x: 8, y: 6 }, align: 'center', lineSpacing: 3 }).setOrigin(0.5).setResolution(3).setDepth(50);
-      this.time.delayedCall(7000, () => this.tweens.add({ targets: box, alpha: 0, duration: 800, onComplete: () => box.destroy() }));
+      this.time.removeAllEvents();
+      this.time.delayedCall(600, () => this.game.events.emit('say', { text: "On raconte tant de légendes sur ce château… Le lieu le plus mystique du monde. Toi, petit chevalier, tu veux le voir de tes propres yeux.", dur: 7500 }));
+      this.time.delayedCall(8600, () => this.say(this.greeting()));
     }
     cam.fadeIn(500, 0, 0, 0);
   }
   greeting() {
-    const d = Save.data, L = LINES;
-    if (d.justWon) { d.justWon = false; Save.save(); return pick(Math.random, L.merchantWin); }
-    if (!d.deaths) return pick(Math.random, Math.random() < 0.6 ? L.merchantFirst : L.merchant);
-    if (d.lastDeath && Math.random() < 0.75) {
-      if (d.lastDeath.boss && Math.random() < 0.5) return fill(pick(Math.random, L.merchantBoss), { b: d.lastDeath.by });
-      return fill(pick(Math.random, L.merchantDead), { n: d.deaths, f: d.lastDeath.floor });
-    }
-    return pick(Math.random, L.merchant);
+    const d = Save.data;
+    if (!d.metKeeper) { d.metKeeper = true; Save.save(); return LINES.keeperFirst[0]; }
+    if (d.justWon) { d.justWon = false; Save.save(); return 'Le Geôlier est tombé… Le château tremble encore. Tes âmes t\'attendent.'; }
+    if (d.souls > 0 && Math.random() < 0.5) return 'Tu portes ' + d.souls + ' âme' + (d.souls > 1 ? 's' : '') + '. Approche de l\'autel.';
+    return pick(Math.random, LINES.keeper);
   }
-  say(text) {
-    if (this.bubbleT) this.bubbleT.destroy();
-    const t = this.bubbleT = this.add.text(112, 168, text, { fontFamily: FONT, fontSize: '8px', color: '#efeaff', backgroundColor: '#0b0a14dd', padding: { x: 4, y: 3 }, wordWrap: { width: 150 }, align: 'center' }).setOrigin(0.5, 1).setResolution(3).setDepth(45);
-    t.x = Math.max(t.width / 2 + 4, 112);
-    Snd.sfx('talk'); this.time.delayedCall(80, () => Snd.sfx('talk'));
-    this.sayT = 4.5;
-  }
+  say(text) { this.game.events.emit('say', { name: 'La Veilleuse', text }); this.sayT = 6; }
   update(time, delta) {
     const dt = Math.min(delta, 50) / 1000, d = Save.data, p = this.player;
     this.ctl.update();
     if (this.ctl.pressed('pause')) { this.scene.pause(); this.scene.launch('Pause', { hub: true }); return; }
-    // achat
-    const it = this.items.find(i => !i.sold && Math.abs(p.x - i.x) < 12);
     let verb = null, act = null;
-    if (it) { verb = 'Acheter'; act = () => this.buy(it); }
-    else if (!d.hubChest && Math.abs(p.x - this.chestX) < 18) { verb = 'Ouvrir'; act = () => this.openHubChest(); }
+    if (!d.hubChest && Math.abs(p.x - this.chestX) < 18) { verb = 'Ouvrir'; act = () => this.openHubChest(); }
     else if (p.x > 404) { verb = 'Entrer'; act = () => this.enter(); }
-    else if (p.x < 150) { verb = 'Parler'; act = () => this.say(pick(Math.random, LINES.merchant)); }
-    if (it) {
-      const u = UPG[it.id];
-      if (this.bubbleT) { this.bubbleT.destroy(); this.bubbleT = null; }
-      if (!(this.tipHold > 0)) this.tip.setText(u.n + '\n' + u.d + '\n' + u.p + ' pièces').setPosition(Math.max(84, it.x), 186).setVisible(true);
-      if (this.ctl.pressed('attack')) this.buy(it);
-    } else this.tip.setVisible(false);
+    else if (Math.abs(p.x - this.altarX) < 30) { verb = 'Âmes'; act = () => { this.scene.pause(); this.scene.launch('Souls'); }; }
+    else if (Math.abs(p.x - this.keeper.x) < 20) { verb = 'Parler'; act = () => this.say(pick(Math.random, LINES.keeper)); }
     if (act && this.ctl.pressed('act')) act();
-    this.tipHold = (this.tipHold || 0) - dt;
     this.updatePlayer(dt);
     this.setAction(this.entering ? null : verb);
     if (p.x < 8) p.x = 8;
     if (p.x > 468) p.x = 468;
-    if (this.sayT > 0) { this.sayT -= dt; if (this.sayT <= 0 && this.bubbleT) { this.bubbleT.destroy(); this.bubbleT = null; } }
-    if (p.x < 170) { this.nearT -= dt; if (this.nearT <= 0 && !this.bubbleT) { this.say(pick(Math.random, LINES.merchant)); this.nearT = 9; } }
-    this.coinT.setText(d.coins + '');
+    this.sayT -= dt;
+    if (p.x < 150) { this.nearT -= dt; if (this.nearT <= 0 && this.sayT <= 0) { this.say(pick(Math.random, LINES.keeper)); this.nearT = 12; } }
+    this.coinT.setText(d.souls + ' âme' + (d.souls > 1 ? 's' : ''));
     const pend = d.pending.map(k => UPG[k].n).join(', ');
     this.infoT.setText('Morts : ' + d.deaths + (d.best ? ' · Record : étage ' + d.best : '') + (pend ? '\nPour cette partie : ' + pend : ''));
   }
@@ -214,20 +188,13 @@ class HubScene extends Phaser.Scene {
     this.player.body.setVelocity(0, 0);
     this.time.delayedCall(350, () => { this.scene.pause(); this.scene.launch('Roulette', { final: id, back: 'Hub' }); });
   }
-  buy(it) {
-    const d = Save.data, u = UPG[it.id], p = this.player;
-    if (d.coins >= u.p) {
-      d.coins -= u.p; d.pending.push(it.id); it.sold = true; Save.save();
-      Snd.sfx('buy'); this.tweens.add({ targets: it.s, y: p.y, x: p.x, alpha: 0, duration: 350 }); it.pt.destroy();
-      this.tip.setVisible(false); this.say(pick(Math.random, LINES.buy));
-    } else { Snd.sfx('deny'); this.tip.setText(pick(Math.random, LINES.broke)); this.tipHold = 1.5; }
-  }
   enter() {
     if (this.entering) return; this.entering = true;
     const d = Save.data;
     d.run = { seed: (Math.random() * 1e9) | 0, floor: 1, hearts: 3, maxHearts: 3, ups: [], weapon: 'epee', room: 0, entry: 'start', rooms: {} };
     d.pending.forEach(u => applyPower(d.run, u));
-    d.pending = []; d.hubChest = false; Save.save();
+    d.pending = []; d.hubChest = false; d.coins = 0; Save.save();
+    this.game.events.emit('hush');
     Snd.sfx('door');
     this.cameras.main.fadeOut(500, 0, 0, 0);
     this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Game'));
@@ -244,11 +211,13 @@ class UIScene extends Phaser.Scene {
     this.panel = this.add.graphics();
     this.add.image(32, 76, 'coin').setScale(3.4);
     this.coinT = this.add.text(50, 62, '', { fontFamily: FONT, fontSize: '24px', color: '#ffd76a', stroke: '#0b0a14', strokeThickness: 5 });
+    this.add.image(122, 76, 'soul').setScale(2.2);
+    this.soulT = this.add.text(136, 62, '', { fontFamily: FONT, fontSize: '24px', color: '#9ff7e0', stroke: '#0b0a14', strokeThickness: 5 });
     this.floorT = this.add.text(18, 96, '', { fontFamily: FONT, fontSize: '15px', color: '#b9b0e0', stroke: '#0b0a14', strokeThickness: 4 });
     this.mapG = this.add.graphics();
     this.bossG = this.add.graphics();
     this.bossT = this.add.text(W / 2, 478, '', { fontFamily: FONT, fontSize: '18px', color: '#ffdddd', stroke: '#0b0a14', strokeThickness: 4 }).setOrigin(0.5, 1);
-    this.banT = this.add.text(W / 2, 120, '', { fontFamily: FONT, fontSize: '36px', color: '#efeaff', stroke: '#0b0a14', strokeThickness: 6, align: 'center' }).setOrigin(0.5).setAlpha(0);
+    this.banT = this.add.text(W / 2, 120, '', { fontFamily: TFONT, fontSize: '34px', fontStyle: '700', color: '#efeaff', stroke: '#0b0a14', strokeThickness: 5, align: 'center' }).setOrigin(0.5).setAlpha(0);
     this.banS = this.add.text(W / 2, 160, '', { fontFamily: FONT, fontSize: '18px', color: '#6ff7d0', stroke: '#0b0a14', strokeThickness: 4, align: 'center' }).setOrigin(0.5).setAlpha(0);
     this.banT.setShadow(0, 0, '#3ee0b0', 12, true, true);
     const onBanner = (a, b) => this.banner(a, b);
@@ -268,13 +237,13 @@ class UIScene extends Phaser.Scene {
   toast(id) {
     const u = UPG[id]; if (!u) return;
     if (this.toastC) this.toastC.destroy();
-    const W = this.W, c = this.toastC = this.add.container(W / 2, 410).setAlpha(0);
+    const W = this.W, c = this.toastC = this.add.container(W / 2, 262).setAlpha(0);
     const tN = this.add.text(-150, -12, u.n, { fontFamily: FONT, fontSize: '18px', color: '#' + u.c.toString(16).padStart(6, '0') }).setOrigin(0, 0.5);
     const tD = this.add.text(-150, 12, u.d, { fontFamily: FONT, fontSize: '14px', color: '#efeaff', wordWrap: { width: 330 } }).setOrigin(0, 0.5);
     const w = Math.max(tN.width, tD.width) + 220;
     c.add(this.add.rectangle(-210 + w / 2, 0, w, 60, 0x0b0a14, 0.85).setStrokeStyle(2, u.c, 0.8));
     c.add(this.add.image(-180, 0, 'ic_' + id).setScale(2.6)); c.add([tN, tD]);
-    this.tweens.add({ targets: c, alpha: 1, y: 400, duration: 250 });
+    this.tweens.add({ targets: c, alpha: 1, y: 252, duration: 250 });
     this.tweens.add({ targets: c, alpha: 0, delay: 3200, duration: 500, onComplete: () => c.destroy() });
   }
   banner(a, b) {
@@ -304,6 +273,7 @@ class UIScene extends Phaser.Scene {
     }
     if (this.lastCoins !== Save.data.coins) { if (this.lastCoins !== undefined) this.tweens.add({ targets: this.coinT, scale: { from: 1.25, to: 1 }, duration: 120 }); this.lastCoins = Save.data.coins; }
     this.coinT.setText(Save.data.coins + '');
+    if (this.lastSouls !== Save.data.souls) { if (this.lastSouls !== undefined) this.tweens.add({ targets: this.soulT, scale: { from: 1.5, to: 1 }, duration: 250 }); this.lastSouls = Save.data.souls; this.soulT.setText((Save.data.souls || 0) + ''); }
     this.floorT.setText('Cachots · étage ' + run.floor);
     const key = run.floor + ':' + run.room + ':' + Object.keys(run.rooms).length;
     if (key !== this.key) { this.key = key; drawMap(this.mapG, run, this.W - 92, 64, 18, 12, 6, 76, 50); }
@@ -331,21 +301,146 @@ class UIScene extends Phaser.Scene {
   }
 }
 
+// ---------- Dialogues (cadre orné, texte qui s'écrit lettre par lettre) ----------
+class TalkScene extends Phaser.Scene {
+  constructor() { super('Talk'); }
+  create() {
+    this.box = null; this.card = null;
+    const on = (n, f) => { this.game.events.on(n, f); this.events.once('shutdown', () => this.game.events.off(n, f)); };
+    on('say', d => this.say(d));
+    on('hush', () => this.hush());
+    on('card', d => this.showCard(d));
+    on('uncard', () => this.hideCard());
+    this.scale.on('resize', () => { this.hush(true); this.hideCard(); });
+  }
+  ornament(g, cx, y, w, col, a) {
+    const seg = 40;
+    for (let i = 0; i < seg; i++) { const t = i / (seg - 1), al = a * Math.sin(t * Math.PI); g.fillStyle(col, al).fillRect(cx - w / 2 + (w / seg) * i, y, w / seg + 1, 1.5); }
+    g.fillStyle(col, a).fillPoints([{ x: cx, y: y - 5 }, { x: cx + 6, y: y + 0.75 }, { x: cx, y: y + 6.5 }, { x: cx - 6, y: y + 0.75 }], true);
+    g.fillStyle(0x0b0a14, 1).fillPoints([{ x: cx, y: y - 2 }, { x: cx + 3, y: y + 0.75 }, { x: cx, y: y + 3.5 }, { x: cx - 3, y: y + 0.75 }], true);
+    g.fillStyle(col, a * 0.8).fillCircle(cx - 16, y + 0.75, 1.5).fillCircle(cx + 16, y + 0.75, 1.5);
+  }
+  say({ name, text, dur }) {
+    this.scene.bringToTop();
+    this.hush(true);
+    const W = this.scale.width, cx = W / 2, w = Math.min(680, W - 80), y = 86;
+    const c = this.box = this.add.container(0, 0).setAlpha(0);
+    const body = this.add.text(cx, 0, text, { fontFamily: FONT, fontSize: '17px', color: '#efeaff', align: 'center', wordWrap: { width: w - 70 }, lineSpacing: 3 }).setOrigin(0.5, 0);
+    const bh = body.height, top = name ? 40 : 18, h = top + bh + 18;
+    const bg = this.add.graphics();
+    for (let i = 0; i < 14; i++) bg.fillStyle(0x07060f, 0.06).fillRect(cx - w / 2 - 28 + i * 2, y - 6 + i * 0.4, w + 56 - i * 4, h + 12 - i * 0.8);
+    bg.fillStyle(0x07060f, 0.6).fillRect(cx - w / 2, y, w, h);
+    this.ornament(bg, cx, y, w, 0xe8e2ff, 0.85); this.ornament(bg, cx, y + h, w, 0xe8e2ff, 0.85);
+    c.add(bg);
+    if (name) c.add(this.add.text(cx, y + 22, name, { fontFamily: TFONT, fontSize: '17px', fontStyle: '700', color: '#e8d8a8' }).setOrigin(0.5));
+    body.setY(y + top); body.setText(''); c.add(body);
+    let i = 0;
+    this.tweens.add({ targets: c, alpha: 1, duration: 220 });
+    this.typer = this.time.addEvent({ delay: 24, repeat: text.length - 1, callback: () => { i++; body.setText(text.slice(0, i)); if (i % 4 === 1 && text[i - 1] !== ' ') Snd.sfx('talk'); } });
+    this.hideT = this.time.delayedCall(dur || (2000 + text.length * 55), () => this.hush());
+  }
+  hush(now) {
+    if (this.typer) this.typer.remove(); if (this.hideT) this.hideT.remove();
+    const c = this.box; this.box = null; if (!c) return;
+    if (now) c.destroy(); else this.tweens.add({ targets: c, alpha: 0, duration: 300, onComplete: () => c.destroy() });
+  }
+  showCard({ id, price, potion, afford }) {
+    this.scene.bringToTop();
+    const key = id + ':' + price + ':' + afford;
+    if (this.card && this.cardKey === key) return;
+    this.hideCard(true); this.cardKey = key;
+    const W = this.scale.width, cx = W / 2, y = 196, w = 440;
+    const u = potion ? { n: 'Fiole de sang', d: 'Rend 1 cœur', c: 0xff5a6e } : UPG[id];
+    const c = this.card = this.add.container(0, 0).setAlpha(0);
+    const g = this.add.graphics();
+    g.fillStyle(0x07060f, 0.78).fillRect(cx - w / 2, y, w, 84);
+    this.ornament(g, cx, y, w, u.c, 0.9); this.ornament(g, cx, y + 84, w, u.c, 0.9);
+    c.add(g);
+    c.add(this.add.image(cx - w / 2 + 44, y + 42, 'glow').setTint(u.c).setAlpha(0.35).setScale(1.1).setBlendMode('ADD'));
+    c.add(this.add.image(cx - w / 2 + 44, y + 42, potion ? 'potion' : 'ic_' + id).setScale(potion ? 4 : 3));
+    c.add(this.add.text(cx - w / 2 + 86, y + 22, u.n, { fontFamily: TFONT, fontSize: '18px', fontStyle: '700', color: '#' + u.c.toString(16).padStart(6, '0') }).setOrigin(0, 0.5));
+    c.add(this.add.text(cx - w / 2 + 86, y + 46, u.d, { fontFamily: FONT, fontSize: '14px', color: '#efeaff', wordWrap: { width: w - 110 } }).setOrigin(0, 0.5));
+    if (price !== undefined) c.add(this.add.text(cx - w / 2 + 86, y + 68, price + ' pièces' + (afford ? '' : ' · pas assez'), { fontFamily: FONT, fontSize: '14px', color: afford ? '#ffd76a' : '#ff8a8a' }).setOrigin(0, 0.5));
+    this.tweens.add({ targets: c, alpha: 1, duration: 160 });
+  }
+  hideCard(now) {
+    const c = this.card; this.card = null; this.cardKey = null; if (!c) return;
+    if (now) c.destroy(); else this.tweens.add({ targets: c, alpha: 0, duration: 150, onComplete: () => c.destroy() });
+  }
+}
+
+// ---------- Autel des âmes : débloquer des pouvoirs pour la roulette ----------
+class SoulScene extends Phaser.Scene {
+  constructor() { super('Souls'); }
+  create() {
+    this.ctl = new Ctl(this); this.ctl.prime(); this.game.events.emit('hush'); document.body.classList.add('nopause');
+    centerWide(this); this.add.rectangle(480, 270, 3000, 540, 0x07060f, 0.9);
+    this.add.text(480, 44, 'Autel des âmes', { fontFamily: TFONT, fontSize: '30px', fontStyle: '700', color: '#e8d8a8' }).setOrigin(0.5).setShadow(0, 0, '#3ee0b0', 10, true, true);
+    const g = this.add.graphics(); TalkScene.prototype.ornament.call(this, g, 480, 70, 520, 0x9ff7e0, 0.8);
+    this.soulT = this.add.text(480, 92, '', { fontFamily: FONT, fontSize: '17px', color: '#9ff7e0' }).setOrigin(0.5);
+    this.add.text(480, 116, 'Les pouvoirs réveillés peuvent sortir de la roulette et chez le marchand.', { fontFamily: FONT, fontSize: '13px', color: '#8f86b8' }).setOrigin(0.5);
+    this.ids = Object.keys(UPG).filter(k => UPG[k].s).sort((a, b) => UPG[a].s - UPG[b].s);
+    this.rows = this.ids.map((id, i) => {
+      const y = 152 + i * 40, u = UPG[id];
+      const bg = this.add.rectangle(480, y, 640, 36, 0x16121f, 0.9).setStrokeStyle(1, 0x51497a).setInteractive({ useHandCursor: true });
+      const ic = this.add.image(190, y, 'ic_' + id).setScale(2);
+      const n = this.add.text(214, y - 8, u.n, { fontFamily: TFONT, fontSize: '15px', fontStyle: '700', color: '#efeaff' }).setOrigin(0, 0.5);
+      const d = this.add.text(214, y + 9, u.d, { fontFamily: FONT, fontSize: '11px', color: '#b9b0e0' }).setOrigin(0, 0.5);
+      const c = this.add.text(790, y, '', { fontFamily: FONT, fontSize: '15px', color: '#9ff7e0' }).setOrigin(1, 0.5);
+      bg.on('pointerdown', () => { if (this.sel === i) this.buy(); else { this.sel = i; this.refresh(); } });
+      return { bg, ic, n, d, c, id };
+    });
+    this.back = this.add.text(480, 152 + this.ids.length * 40 + 14, 'Retour', { fontFamily: FONT, fontSize: '18px', color: '#cfc8f0', padding: { x: 14, y: 4 } }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    this.back.on('pointerdown', () => this.close());
+    this.msg = this.add.text(480, 152 + this.ids.length * 40 + 46, '', { fontFamily: FONT, fontSize: '14px', color: '#ffd76a' }).setOrigin(0.5);
+    this.sel = 0; this.refresh();
+  }
+  refresh() {
+    const d = Save.data;
+    this.soulT.setText(d.souls + ' âme' + (d.souls > 1 ? 's' : '') + ' · les âmes ne se perdent jamais');
+    this.rows.forEach((r, i) => {
+      const u = UPG[r.id], has = d.unlocked.includes(r.id), on = i === this.sel;
+      r.bg.setStrokeStyle(on ? 2 : 1, on ? 0x6ff7d0 : 0x51497a).setFillStyle(on ? 0x221a38 : 0x16121f, 0.9);
+      r.ic.setAlpha(has ? 1 : 0.55); r.n.setColor(has ? '#9ff7e0' : '#efeaff');
+      r.c.setText(has ? 'Réveillé' : u.s + ' âme' + (u.s > 1 ? 's' : '')).setColor(has ? '#6ff7d0' : d.souls >= u.s ? '#9ff7e0' : '#8a6a8a');
+    });
+    this.back.setColor(this.sel === this.rows.length ? '#6ff7d0' : '#cfc8f0').setText(this.sel === this.rows.length ? '› Retour ‹' : 'Retour');
+  }
+  buy() {
+    const d = Save.data, r = this.rows[this.sel]; if (!r) return this.close();
+    const u = UPG[r.id];
+    if (d.unlocked.includes(r.id)) { Snd.sfx('deny'); this.msg.setText('Ce pouvoir est déjà réveillé.'); return; }
+    if (d.souls < u.s) { Snd.sfx('deny'); this.msg.setText('Il te faut ' + u.s + ' âmes. Bats les gardiens des étages.'); return; }
+    d.souls -= u.s; d.unlocked.push(r.id); Save.save(); Snd.sfx('upgrade'); this.cameras.main.flash(250, 111, 247, 208);
+    this.msg.setText(u.n + ' est réveillé ! Il peut maintenant sortir de la roulette.');
+    this.tweens.add({ targets: r.ic, scale: { from: 3.2, to: 2 }, duration: 300 });
+    this.refresh();
+  }
+  close() { document.body.classList.remove('nopause'); this.scene.stop(); this.scene.resume('Hub'); }
+  update() {
+    this.ctl.update(); const n = this.rows.length + 1;
+    if (this.ctl.pressed('back') || this.ctl.pressed('roll')) return this.close();
+    if (this.ctl.pressed('up')) { this.sel = (this.sel + n - 1) % n; Snd.sfx('select'); this.refresh(); }
+    if (this.ctl.pressed('down')) { this.sel = (this.sel + 1) % n; Snd.sfx('select'); this.refresh(); }
+    if (this.ctl.pressed('confirm') || this.ctl.pressed('act')) { if (this.sel === this.rows.length) this.close(); else this.buy(); }
+  }
+}
+
 // Roulette des pouvoirs
 const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 class RouletteScene extends Phaser.Scene {
   constructor() { super('Roulette'); }
   create(data) {
-    this.data0 = data; centerWide(this);
+    this.data0 = data; centerWide(this); document.body.classList.add('nopause'); this.game.events.emit('hush'); this.game.events.emit('uncard');
     const W = this.scale.width, CW = 150, N = 28, X = 480;
     this.add.rectangle(480, 270, 3000, 540, 0x07060f, 0.9);
-    this.add.text(X, 92, 'Coffre des compétences', { fontFamily: FONT, fontSize: '30px', color: '#6ff7d0', stroke: '#0b0a14', strokeThickness: 6 }).setOrigin(0.5).setShadow(0, 0, '#3ee0b0', 12, true, true);
-    const pool = Object.keys(UPG), R = Math.random;
+    this.add.text(X, 70, 'Coffre des compétences', { fontFamily: TFONT, fontSize: '28px', fontStyle: '700', color: '#e8d8a8', stroke: '#0b0a14', strokeThickness: 5 }).setOrigin(0.5).setShadow(0, 0, '#ffd76a', 10, true, true);
+    const pool = Object.keys(UPG).filter(isUnlocked), R = Math.random;
     const ids = []; for (let i = 0; i < N + 3; i++) ids.push(pool[Math.floor(R() * pool.length)]);
     ids[N] = data.final;
     for (let i = 1; i < ids.length; i++) if (ids[i] === ids[i - 1] || (i === N + 1 && ids[i] === data.final) || (i === N - 1 && ids[i] === data.final)) ids[i] = pool[(pool.indexOf(ids[i]) + 1 + (i % 3)) % pool.length];
     ids[N] = data.final; if (ids[N - 1] === data.final) ids[N - 1] = pool[(pool.indexOf(data.final) + 2) % pool.length]; if (ids[N + 1] === data.final) ids[N + 1] = pool[(pool.indexOf(data.final) + 3) % pool.length];
-    this.strip = this.add.container(X, 260);
+    this.strip = this.add.container(X, 200);
     ids.forEach((id, i) => {
       const u = UPG[id], c = this.add.container(i * CW, 0);
       c.add(this.add.rectangle(0, 0, CW - 12, 170, 0x16121f, 1).setStrokeStyle(3, u.c, 0.8));
@@ -353,16 +448,17 @@ class RouletteScene extends Phaser.Scene {
       c.add(this.add.text(0, 50, u.n, { fontFamily: FONT, fontSize: '16px', color: '#efeaff', align: 'center', wordWrap: { width: CW - 22 } }).setOrigin(0.5));
       this.strip.add(c);
     });
-    const mask = this.make.graphics({ add: false }).fillRect(X - 380, 160, 760, 200);
+    const mask = this.make.graphics({ add: false }).fillRect(X - 380, 100, 760, 200);
     this.strip.setMask(mask.createGeometryMask());
     const frame = this.add.graphics();
-    frame.lineStyle(4, 0xffd76a, 1).strokeRoundedRect(X - CW / 2 + 2, 168, CW - 4, 184, 10);
-    frame.fillStyle(0xffd76a).fillTriangle(X - 12, 156, X + 12, 156, X, 172).fillTriangle(X - 12, 364, X + 12, 364, X, 348);
+    frame.lineStyle(4, 0xffd76a, 1).strokeRoundedRect(X - CW / 2 + 2, 108, CW - 4, 184, 10);
+    frame.fillStyle(0xffd76a).fillTriangle(X - 12, 96, X + 12, 96, X, 112).fillTriangle(X - 12, 304, X + 12, 304, X, 288);
     const edge = this.add.graphics();
-    for (let i = 0; i < 12; i++) { edge.fillStyle(0x07060f, 1 - i / 12).fillRect(X - 380 + i * 8, 160, 8, 200).fillRect(X + 372 - i * 8, 160, 8, 200); }
-    this.nameT = this.add.text(X, 392, '', { fontFamily: FONT, fontSize: '30px', color: '#efeaff', stroke: '#0b0a14', strokeThickness: 6 }).setOrigin(0.5);
-    this.descT = this.add.text(X, 428, '', { fontFamily: FONT, fontSize: '20px', color: '#efeaff', align: 'center', wordWrap: { width: 600 }, backgroundColor: '#16121fcc', padding: { x: 14, y: 6 } }).setOrigin(0.5, 0);
-    this.hint = this.add.text(X, 494, '', { fontFamily: FONT, fontSize: '14px', color: '#8178b0' }).setOrigin(0.5);
+    for (let i = 0; i < 12; i++) { edge.fillStyle(0x07060f, 1 - i / 12).fillRect(X - 380 + i * 8, 100, 8, 200).fillRect(X + 372 - i * 8, 100, 8, 200); }
+    this.nameT = this.add.text(X, 326, '', { fontFamily: TFONT, fontSize: '26px', fontStyle: '700', color: '#efeaff', stroke: '#0b0a14', strokeThickness: 5 }).setOrigin(0.5);
+    this.orn = this.add.graphics();
+    this.descT = this.add.text(X, 362, '', { fontFamily: FONT, fontSize: '17px', color: '#efeaff', align: 'center', wordWrap: { width: 560 } }).setOrigin(0.5, 0);
+    this.hint = this.add.text(X, 408, '', { fontFamily: FONT, fontSize: '14px', color: '#8178b0' }).setOrigin(0.5);
     const target = -(N * CW) + (R() - 0.5) * (CW * 0.6);
     const st = { v: 0 }; let last = 0;
     this.tweens.add({
@@ -379,7 +475,8 @@ class RouletteScene extends Phaser.Scene {
     const col = '#' + u.c.toString(16).padStart(6, '0');
     this.nameT.setText(u.n).setColor(col).setShadow(0, 0, col, 14, true, true);
     this.descT.setText(u.d);
-    this.add.particles(480, 260, 'px', { speed: { min: 80, max: 260 }, lifespan: 700, scale: { start: 3, end: 0 }, blendMode: 'ADD', tint: u.c, emitting: false }).explode(30);
+    TalkScene.prototype.ornament.call(this, this.orn, 480, 348, 420, u.c, 0.9);
+    this.add.particles(480, 200, 'px', { speed: { min: 80, max: 260 }, lifespan: 700, scale: { start: 3, end: 0 }, blendMode: 'ADD', tint: u.c, emitting: false }).explode(30);
     this.time.delayedCall(700, () => { this.ready = true; this.hint.setText(IS_TOUCH ? 'Touche l\'écran pour continuer' : 'Appuie sur une touche'); });
     this.time.delayedCall(3800, () => this.finish());
     const go = () => { if (this.ready) this.finish(); };
@@ -395,7 +492,7 @@ class RouletteScene extends Phaser.Scene {
   }
   finish() {
     if (this.done) return; this.done = true;
-    const back = this.data0.back;
+    const back = this.data0.back; document.body.classList.remove('nopause');
     this.scene.stop(); this.scene.resume(back);
   }
 }
@@ -474,11 +571,11 @@ class DeathScene extends Phaser.Scene {
     this.ctl = new Ctl(this); this.ctl.prime();
     const d = Save.data;
     centerWide(this); this.add.rectangle(480, 270, 3000, 540, 0x07060f);
-    const t = this.add.text(480, 170, 'Tu es tombé', { fontFamily: FONT, fontSize: '48px', color: '#ff5a6e', stroke: '#0b0a14', strokeThickness: 6 }).setOrigin(0.5).setAlpha(0);
+    const t = this.add.text(480, 170, 'Tu es tombé', { fontFamily: TFONT, fontSize: '50px', fontStyle: '700', color: '#ff5a6e', stroke: '#0b0a14', strokeThickness: 5 }).setOrigin(0.5).setAlpha(0);
     this.add.text(480, 240, 'Étage ' + this.info.floor + ', vaincu par ' + this.info.by + '.', { fontFamily: FONT, fontSize: '20px', color: '#cfc8f0' }).setOrigin(0.5);
-    this.add.text(480, 280, 'Tes pièces sont sauves : ' + d.coins + '. Les améliorations de cette partie sont perdues.', { fontFamily: FONT, fontSize: '16px', color: '#ffd76a', wordWrap: { width: 800 }, align: 'center' }).setOrigin(0.5);
+    this.add.text(480, 280, (d.lostCoins ? d.lostCoins + ' pièces et tes pouvoirs s\'effacent avec toi.' : 'Tes pouvoirs s\'effacent avec toi.') + '\nTes âmes, elles, restent : ' + (d.souls || 0) + '.', { fontFamily: FONT, fontSize: '17px', color: '#9ff7e0', wordWrap: { width: 800 }, align: 'center', lineSpacing: 6 }).setOrigin(0.5);
     this.add.text(480, 330, 'Morts : ' + d.deaths + ' · Record : étage ' + d.best, { fontFamily: FONT, fontSize: '16px', color: '#8f86b8' }).setOrigin(0.5);
-    this.hint = this.add.text(480, 430, 'Appuie pour revenir devant le château', { fontFamily: FONT, fontSize: '18px', color: '#6ff7d0' }).setOrigin(0.5).setAlpha(0);
+    this.hint = this.add.text(480, 395, 'Appuie pour revenir devant le château', { fontFamily: FONT, fontSize: '18px', color: '#6ff7d0' }).setOrigin(0.5).setAlpha(0);
     this.tweens.add({ targets: t, alpha: 1, duration: 800 });
     this.ready = false;
     this.time.delayedCall(1000, () => { this.ready = true; this.tweens.add({ targets: this.hint, alpha: 1, duration: 400, yoyo: true, repeat: -1, hold: 600 }); });
@@ -496,11 +593,11 @@ class VictoryScene extends Phaser.Scene {
     centerWide(this);
     this.add.image(480, 270, 'titlebg').setScale(Math.max(2, this.scale.width / 480)).setAlpha(0.5);
     this.add.rectangle(480, 270, 3000, 540, 0x07060f, 0.55);
-    const t = this.add.text(480, 140, 'Le Geôlier est vaincu !', { fontFamily: FONT, fontSize: '44px', color: '#efeaff', stroke: '#0b0a14', strokeThickness: 6 }).setOrigin(0.5);
+    const t = this.add.text(480, 140, 'Le Geôlier est vaincu', { fontFamily: TFONT, fontSize: '44px', fontStyle: '700', color: '#efeaff', stroke: '#0b0a14', strokeThickness: 5 }).setOrigin(0.5);
     t.setShadow(0, 0, '#3ee0b0', 14, true, true);
     this.add.text(480, 240, 'Palier 2 débloqué : tes prochaines parties iront jusqu\'à l\'étage 20.\nLes Cuisines et Caves arrivent dans une prochaine version du prototype.', { fontFamily: FONT, fontSize: '18px', color: '#cfc8f0', align: 'center', lineSpacing: 6 }).setOrigin(0.5);
-    this.add.text(480, 320, 'Pièces : ' + Save.data.coins + ' · Victoires : ' + Save.data.wins, { fontFamily: FONT, fontSize: '18px', color: '#ffd76a' }).setOrigin(0.5);
-    const h = this.add.text(480, 430, 'Appuie pour revenir devant le château', { fontFamily: FONT, fontSize: '18px', color: '#6ff7d0' }).setOrigin(0.5);
+    this.add.text(480, 320, 'Âmes : ' + (Save.data.souls || 0) + ' · Victoires : ' + Save.data.wins, { fontFamily: FONT, fontSize: '18px', color: '#ffd76a' }).setOrigin(0.5);
+    const h = this.add.text(480, 395, 'Appuie pour revenir devant le château', { fontFamily: FONT, fontSize: '18px', color: '#6ff7d0' }).setOrigin(0.5);
     this.tweens.add({ targets: h, alpha: 0.3, duration: 600, yoyo: true, repeat: -1 });
     Snd.play('hub'); Snd.sfx('upgrade');
     this.ready = false; this.time.delayedCall(1200, () => this.ready = true);
@@ -544,6 +641,6 @@ class VictoryScene extends Phaser.Scene {
     physics: { default: 'arcade', arcade: { gravity: { y: 900 }, tileBias: 20, debug: false } },
     input: { gamepad: true, activePointers: 3 },
     audio: { noAudio: true },
-    scene: [BootScene, TitleScene, HubScene, GameScene, UIScene, PauseScene, DeathScene, VictoryScene, RouletteScene]
+    scene: [BootScene, TitleScene, HubScene, GameScene, UIScene, PauseScene, DeathScene, VictoryScene, RouletteScene, TalkScene, SoulScene]
   });
 })();

@@ -1,15 +1,18 @@
 // Roque Castel — sauvegarde, données, génération des étages, commandes
 'use strict';
-const TS = 16, RH = 15, FL = 12, FLY = 192, CHAR_SCALE = 1.3, FONT = '"Pixelify Sans", monospace';
+const TS = 16, RH = 15, FL = 12, FLY = 192, CHAR_SCALE = 1.3, FONT = '"Pixelify Sans", monospace', TFONT = '"Cinzel", Georgia, serif';
 
 // ---------- Sauvegarde navigateur ----------
 const SAVE_KEY = 'roque-castel-save-v1';
+// Pouvoirs disponibles dès le début ; les autres se débloquent avec les âmes des boss
+const BASE_POWERS = ['coeur', 'force', 'vif', 'roulade', 'double', 'aimant', 'longue', 'dague', 'dbl'];
 const Save = {
   data: null,
-  fresh() { return { coins: 0, tier: 1, deaths: 0, lastDeath: null, best: 0, kills: 0, wins: 0, pending: [], run: null, sound: true, intro: false }; },
+  fresh() { return { souls: 0, unlocked: BASE_POWERS.slice(), coins: 0, tier: 1, deaths: 0, lastDeath: null, best: 0, kills: 0, wins: 0, pending: [], run: null, sound: true, intro: false }; },
   load() {
     try { this.data = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { this.data = null; }
     this.data = Object.assign(this.fresh(), this.data || {});
+    if (!Array.isArray(this.data.unlocked)) this.data.unlocked = BASE_POWERS.slice();
     return this.data;
   },
   save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.data)); } catch (e) { } },
@@ -31,16 +34,16 @@ const UPG = {
   vif: { n: 'Poignet vif', d: 'Attaques 30 % plus rapides', p: 30, c: 0xffd76a },
   roulade: { n: 'Bottes du fuyard', d: 'Roulade plus longue et plus fréquente', p: 25, c: 0x7fd6ff },
   double: { n: 'Ailes de chauve-souris', d: 'Double saut : saute une 2e fois en l\'air', p: 45, c: 0xc98fff },
-  accroche: { n: 'Gantelets griffus', d: 'Accroche aux murs et saut mural', p: 40, c: 0xc98fff },
-  lame: { n: 'Lame spectrale', d: 'Le 3e coup lance une lame fantôme', p: 50, c: 0x7fd6ff },
+  accroche: { n: 'Gantelets griffus', d: 'Accroche aux murs et saut mural', p: 40, c: 0xc98fff, s: 2 },
+  lame: { n: 'Lame spectrale', d: 'Le 3e coup lance une lame fantôme', p: 50, c: 0x7fd6ff, s: 2 },
   aimant: { n: 'Bourse du voleur', d: '+50 % de pièces, les attire', p: 20, c: 0xffd76a },
   longue: { n: 'Épée longue', d: 'Arme : plus de portée et de dégâts, plus lente', p: 40, weapon: 1, c: 0xdfe4f5 },
   dague: { n: 'Dague rapide', d: 'Arme : courte mais très rapide', p: 35, weapon: 1, c: 0xdfe4f5 },
   dbl: { n: 'Double lame', d: 'Tes coups frappent aussi derrière toi', p: 40, c: 0xff8a5a },
-  lasso: { n: 'Lasso', d: '2e arme : frappe de loin, repousse loin (sauf boss). Bouton Action pour changer', p: 40, c: 0xd9a066 },
-  orbes: { n: 'Orbes arcaniques', d: 'Deux orbes tournent autour de toi et blessent', p: 55, w: 0.6, c: 0xb05cff },
-  bouclier: { n: "Bouclier d'âme", d: 'Prend un coup à ta place, revient à chaque étage', p: 45, w: 0.8, c: 0x7fd6ff },
-  seconde: { n: 'Seconde chance', d: 'Une fois par partie, tu te relèves avec 2 cœurs', p: 60, w: 0.35, c: 0x6ff7d0 }
+  lasso: { n: 'Lasso', d: '2e arme : frappe de loin, repousse loin (sauf boss). Bouton Action pour changer', p: 40, c: 0xd9a066, s: 3 },
+  orbes: { n: 'Orbes arcaniques', d: 'Deux orbes tournent autour de toi et blessent', p: 55, w: 0.6, c: 0xb05cff, s: 3 },
+  bouclier: { n: "Bouclier d'âme", d: 'Prend un coup à ta place, revient à chaque étage', p: 45, w: 0.8, c: 0x7fd6ff, s: 3 },
+  seconde: { n: 'Seconde chance', d: 'Une fois par partie, tu te relèves avec 2 cœurs', p: 60, w: 0.35, c: 0x6ff7d0, s: 5 }
 };
 function wpick(R, ids) { const tot = ids.reduce((a, k) => a + (UPG[k].w || 1), 0); let r = R() * tot; for (const k of ids) { r -= UPG[k].w || 1; if (r <= 0) return k; } return ids[ids.length - 1]; }
 function rollPower(R, run) {
@@ -61,8 +64,9 @@ const WEAPONS = {
   lasso: { n: 'Lasso', dmg: 0.8, reach: 42, dur: 0.32 },
   dague: { n: 'Dague rapide', dmg: 0.7, reach: 15, dur: 0.15 }
 };
+const isUnlocked = k => !UPG[k].s || (Save.data && Save.data.unlocked.includes(k));
 function availableUpgrades(owned) {
-  return Object.keys(UPG).filter(k => UPG[k].stack || !owned.includes(k));
+  return Object.keys(UPG).filter(k => isUnlocked(k) && (UPG[k].stack || !owned.includes(k)));
 }
 
 // ---------- Répliques ----------
@@ -74,7 +78,10 @@ const LINES = {
   merchantWin: ["Le Geôlier est tombé ?! Les affaires vont reprendre là-haut !", "Tu as battu le Geôlier. Je savais que j'avais raison de te faire crédit. Enfin, presque."],
   buy: ["Bon choix.", "Ça te va à ravir.", "Pas de remboursement, hein.", "Excellent. Pour moi surtout.", "Prends-en soin. Ou pas, tu reviendras en racheter."],
   broke: ["Reviens avec des pièces, petit.", "Ta bourse sonne creux.", "Ici, on paie. On ne rêve pas."],
-  prisoner: ["Tu montes ? Personne ne redescend, tu sais.", "J'étais chevalier, moi aussi. Avant.", "Le Geôlier compte ses clés chaque nuit. Il en manque toujours une.", "Tu n'aurais pas une miette de pain ?", "Les rats ici sont plus gros que mon chien. Que mon ancien chien.", "Ne te fie pas aux murs. Certains sont creux.", "J'entends des pas là-haut. Toujours les mêmes pas.", "On m'a enfermé pour avoir posé trop de questions. Comme toi.", "Le marchand dehors ? Il m'a vendu une épée en bois.", "Frappe les murs fissurés, petit. Le château cache ses trésors.", "Combien d'étages ? Personne n'a jamais compté jusqu'au bout.", "Mes chaînes et moi, on est devenus amis.", "Repose-toi. Ici, les monstres n'entrent pas. Personne ne sait pourquoi.", "Il y a un chevalier noir tout en haut. Il te ressemble, d'ailleurs.", "J'ai vu passer cent curieux comme toi. Tu es le plus petit.", "La flamme verte soigne. Ne me demande pas comment."]
+  merchantFloor: ["Encore toi ? Tu montes vite, pour un si petit.", "Étage {f}. L'air sent le moisi. Et l'argent.", "J'ai pris l'escalier de service. Ne demande pas.", "Tes pièces ne te suivront pas dans la tombe. Dépense-les ici.", "On se retrouve toujours au début de chaque étage, toi et moi.", "Les monstres ne me touchent pas. Je leur fais crédit.", "Approche, approche. Les prix montent avec les marches.", "Tu as l'air fatigué. J'ai ce qu'il faut. Pas gratuit, bien sûr."],
+  keeper: ["Les âmes des gardiens… Rapporte-les-moi.", "Chaque âme réveille un pouvoir endormi du château.", "Le château se souvient de toutes tes morts. Moi aussi.", "Les pièces s'effacent quand tu tombes. Les âmes, jamais.", "Approche de l'autel, petit chevalier.", "Ils ne savent pas que je veille. Personne ne le sait."],
+  keeperFirst: ["Je suis la Veilleuse. Les gardiens du château laissent une âme quand ils tombent. Rapporte-les ici : je réveillerai de nouveaux pouvoirs pour la roulette."],
+  prisoner: ["Tu montes ? Personne ne redescend, tu sais.", "J'étais chevalier, moi aussi. Avant.", "Le Geôlier compte ses clés chaque nuit. Il en manque toujours une.", "Tu n'aurais pas une miette de pain ?", "Les rats ici sont plus gros que mon chien. Que mon ancien chien.", "Ne te fie pas aux murs. Certains sont creux.", "J'entends des pas là-haut. Toujours les mêmes pas.", "On m'a enfermé pour avoir posé trop de questions. Comme toi.", "Le marchand ? Il m'a vendu une épée en bois.", "Frappe les murs fissurés, petit. Le château cache ses trésors.", "Combien d'étages ? Personne n'a jamais compté jusqu'au bout.", "Mes chaînes et moi, on est devenus amis.", "Repose-toi. Ici, les monstres n'entrent pas. Personne ne sait pourquoi.", "Il y a un chevalier noir tout en haut. Il te ressemble, d'ailleurs.", "J'ai vu passer cent curieux comme toi. Tu es le plus petit.", "La flamme verte soigne. Ne me demande pas comment."]
 };
 function fill(s, o) { return s.replace(/\{(\w)\}/g, (m, k) => o[k] !== undefined ? o[k] : m); }
 

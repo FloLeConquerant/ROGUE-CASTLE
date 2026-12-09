@@ -243,4 +243,22 @@ function makeArt2(scene) {
     c.fillStyle = '#5a4872'; c.fillRect(2, 0, 2, 120); c.fillStyle = '#2a2038'; c.fillRect(10, 0, 2, 120);
     c.fillStyle = '#b8862b'; for (let y = 10; y < 120; y += 36) c.fillRect(0, y, 14, 3); c.fillStyle = '#ffd76a'; for (let y = 10; y < 120; y += 36) c.fillRect(0, y, 14, 1);
   });
+
+  // âme (lâchée par les boss)
+  { const P = new Pix(10, 14); P.e(5, 9, 3.5, 3.5, '#3ee0b0'); P.t(2, 9, 8, 9, 5, 0, '#3ee0b0'); P.e(5, 9, 2.2, 2.2, '#9ff7e0'); P.t(3.5, 9, 6.5, 9, 5, 3, '#9ff7e0'); P.p(4, 9, '#ffffff').p(6, 9, '#ffffff'); P.outline('#0f3a30').tex(scene, 'soul'); }
+  // la Veilleuse (gardienne des âmes)
+  { const P = new Pix(18, 26), robe = '#2a2440', robe2 = '#3d3060', hi = '#51497a';
+    P.t(2, 25, 15, 25, 9, 6, robe); P.t(5, 25, 9, 25, 8, 10, robe2); P.l(9, 8, 9, 25, hi);
+    P.e(9, 6, 3.6, 4.2, robe); P.e(9, 7, 2.2, 2.4, '#0b0a14'); P.p(8, 7, '#9ff7e0').p(10, 7, '#9ff7e0');
+    P.l(13, 12, 15, 10, robe2); P.r(15, 7, 1, 4, '#d8cfb8'); P.p(15, 6, '#6ff7d0').p(15, 5, '#c9fff0');
+    P.outline().tex(scene, 'keeper'); }
+  // autel des âmes
+  canvasTex(scene, 'soulAltar', 44, 30, (c) => {
+    const k = '#0b0a14';
+    c.fillStyle = k; c.fillRect(4, 8, 36, 22); c.fillRect(0, 4, 44, 6);
+    c.fillStyle = '#3a3358'; c.fillRect(5, 9, 34, 20); c.fillStyle = '#51497a'; c.fillRect(1, 5, 42, 4); c.fillStyle = '#8178b0'; c.fillRect(1, 5, 42, 1);
+    c.fillStyle = '#2a2440'; c.fillRect(5, 26, 34, 3);
+    c.fillStyle = '#1d5e66'; c.fillRect(16, 13, 12, 10); c.fillStyle = '#3ee0b0'; c.fillRect(18, 15, 8, 6); c.fillStyle = '#9ff7e0'; c.fillRect(21, 16, 2, 4);
+    c.fillStyle = '#6ff7d0'; c.fillRect(8, 14, 2, 2); c.fillRect(34, 14, 2, 2); c.fillRect(8, 20, 2, 2); c.fillRect(34, 20, 2, 2);
+  });
 }

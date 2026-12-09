@@ -126,6 +126,8 @@ class GameScene extends Phaser.Scene {
         return { s: this.add.image(n.x, n.y, 'prisoner').setOrigin(0.5, 1).setDepth(12).setScale(CHAR_SCALE).setFlipX(n.x > W / 2), line: n.line, near: false, bubble: null };
       });
     }
+    this.game.events.emit('hush'); this.game.events.emit('uncard');
+    if (this.room.type === 'start') this.makeMerchant();
     // ennemis
     this.spawnPt = { x: spawn[0], y: spawn[1] }; this.grace = 0.9; this.roomHadEnemies = false;
     info.enemies.forEach((d, i) => { if (!rs.k.includes(i)) { this.spawnEnemy(this.safeSpot(d), i); this.roomHadEnemies = true; } });
@@ -326,6 +328,7 @@ class GameScene extends Phaser.Scene {
     this.fx.explode(14, e.x, e.y);
     Snd.sfx('kill');
     this.dropCoins(e.x, e.y - 4, e.coins || 1);
+    if (e.elite && Math.random() < 0.15) this.dropSouls(e.x, e.y, 1);
     if (e.crown) e.crown.destroy();
     for (let i = 0; i < 5; i++) { const w = this.add.image(e.x + Phaser.Math.Between(-6, 6), e.y, 'glow').setTint(0x6ff7d0).setScale(0.12).setBlendMode('ADD').setDepth(31); this.tweens.add({ targets: w, y: w.y - 30 - Math.random() * 20, x: w.x + Phaser.Math.Between(-10, 10), alpha: 0, duration: 700 + Math.random() * 400, onComplete: () => w.destroy() }); }
     if (e.boss) this.bossDefeated(e);
@@ -496,6 +499,7 @@ class GameScene extends Phaser.Scene {
     Snd.stop(); Snd.sfx('die'); { const bt = document.querySelector('button.a'); if (bt) bt.textContent = 'Épée'; }
     const d = Save.data, floor = this.run.floor;
     const by = src && (src.bname || src.label) || 'le château';
+    d.lostCoins = d.coins; d.coins = 0;
     d.deaths++; d.lastDeath = { floor, by, boss: !!(src && src.bname) }; d.best = Math.max(d.best, floor); d.run = null; Save.save();
     this.tweens.add({ targets: p, angle: 540, alpha: 0.3, duration: 1200 });
     this.time.delayedCall(1500, () => { this.scene.stop('UI'); this.scene.start('Death', { floor, by }); });
@@ -628,7 +632,9 @@ class GameScene extends Phaser.Scene {
     this.cameras.main.flash(400, 255, 255, 255); this.cameras.main.shake(500, 0.012);
     Snd.sfx('roar'); Snd.play('floor', this.run.floor);
     this.seal(false);
-    this.time.delayedCall(900, () => { this.makeStairs(); this.game.events.emit('banner', e.bname + ' est vaincu', 'L\'escalier mène plus haut'); });
+    const n = this.fl.bossKind === 'geolier' ? 3 : 1;
+    this.time.delayedCall(500, () => this.dropSouls(e.x, e.y, n));
+    this.time.delayedCall(900, () => { this.makeStairs(); this.game.events.emit('banner', e.bname + ' est vaincu', 'Il laisse ' + n + ' âme' + (n > 1 ? 's' : '') + ' derrière lui'); });
     Save.save();
   }
   makeStairs() {
@@ -654,6 +660,60 @@ class GameScene extends Phaser.Scene {
     this.cameras.main.once('camerafadeoutcomplete', () => this.scene.restart());
   }
 
+  // ---------- âmes ----------
+  dropSouls(x, y, n) {
+    for (let i = 0; i < n; i++) this.time.delayedCall(i * 160, () => {
+      const s = this.add.image(x, y, 'soul').setDepth(32).setScale(1.4).setBlendMode('ADD');
+      const g = this.add.image(x, y, 'glow').setTint(0x3ee0b0).setAlpha(0.5).setScale(0.6).setBlendMode('ADD').setDepth(31);
+      const p = this.player, ang = Math.random() * Math.PI * 2;
+      this.tweens.add({ targets: [s, g], x: x + Math.cos(ang) * 30, y: y - 30 + Math.sin(ang) * 10, duration: 500, ease: 'Sine.Out', onComplete: () => {
+        this.tweens.add({ targets: [s, g], x: { getEnd: () => p.x }, y: { getEnd: () => p.y }, duration: 450, ease: 'Sine.In', onComplete: () => {
+          s.destroy(); g.destroy(); Save.data.souls = (Save.data.souls || 0) + 1; Save.save(); Snd.sfx('heal'); this.fx.explode(8, p.x, p.y);
+        } });
+      } });
+    });
+  }
+  // ---------- marchand du début d'étage ----------
+  makeMerchant() {
+    const run = this.run, rs = this.rs, R = rngOf(run.seed, run.floor, 'shop');
+    rs.sold = rs.sold || [];
+    const hole = this.room.ex.D !== undefined, tx0 = hole ? 15 * TS : 5 * TS, mx = hole ? 22 * TS : 12 * TS;
+    this.add.image(mx, FLY, 'merchant').setOrigin(0.5, 1).setScale(CHAR_SCALE).setDepth(11).setFlipX(true);
+    const g = this.add.graphics().setDepth(12);
+    g.fillStyle(0x0b0a14).fillRect(tx0 - 2, FLY - 20, 6 * TS + 4, 20); g.fillStyle(0x8a5a3a).fillRect(tx0, FLY - 18, 6 * TS, 4); g.fillStyle(0x5b3b2a).fillRect(tx0, FLY - 14, 6 * TS, 14);
+    g.fillStyle(0x3a2418); for (let x = tx0 + 4; x < tx0 + 6 * TS; x += 10) g.fillRect(x, FLY - 12, 2, 12);
+    this.add.image(tx0 + 3 * TS, FLY - 32, 'glow').setTint(0xffb347).setAlpha(0.35).setScale(2.2, 1).setBlendMode('ADD').setDepth(25);
+    this.add.image(tx0 + 2, FLY - 26, 'candles').setOrigin(0.5, 1).setScale(0.8).setDepth(13);
+    const pool = shuffle(R, availableUpgrades(run.ups.concat([run.weapon])).filter(k => k !== run.weapon));
+    const offers = [pool[0], pool[1], 'potion'].filter(Boolean);
+    this.shop = offers.map((id, i) => {
+      const x = tx0 + 16 + i * 32, price = id === 'potion' ? 15 + run.floor * 2 : Math.round(UPG[id].p * (1 + run.floor * 0.08));
+      if (rs.sold.includes(i)) return null;
+      const s = this.add.image(x, FLY - 30, id === 'potion' ? 'potion' : 'ic_' + id).setDepth(13).setScale(id === 'potion' ? 1.2 : 0.8);
+      this.tweens.add({ targets: s, y: s.y - 3, duration: 800 + i * 120, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+      const pt = this.add.text(x, FLY - 16, price + '', { fontFamily: FONT, fontSize: '7px', color: '#ffd76a', stroke: '#0b0a14', strokeThickness: 2 }).setOrigin(0.5).setResolution(4).setDepth(14);
+      return { id, i, x, price, s, pt };
+    }).filter(Boolean);
+    const d = Save.data;
+    let line;
+    if (run.floor === 1 && d.deaths && d.lastDeath && Math.random() < 0.7) line = d.lastDeath.boss && Math.random() < 0.5 ? fill(pick(Math.random, LINES.merchantBoss), { b: d.lastDeath.by }) : fill(pick(Math.random, LINES.merchantDead), { n: d.deaths, f: d.lastDeath.floor });
+    else if (run.floor === 1 && !d.deaths) line = pick(Math.random, LINES.merchantFirst);
+    else line = fill(pick(Math.random, LINES.merchantFloor.concat(LINES.merchant)), { f: run.floor });
+    if (!rs.greet) { rs.greet = 1; this.time.delayedCall(run.floor === 1 ? 2600 : 700, () => this.game.events.emit('say', { name: 'Le Marchand', text: line })); }
+    this.merchantX = mx;
+  }
+  shopItemNear() { const p = this.player; return this.shop && this.shop.find(it => Math.abs(p.x - it.x) < 13 && p.y > FLY - 60); }
+  buyItem(it) {
+    const d = Save.data, run = this.run;
+    if (d.coins < it.price) { Snd.sfx('deny'); this.game.events.emit('say', { name: 'Le Marchand', text: pick(Math.random, LINES.broke), dur: 2200 }); return; }
+    d.coins -= it.price; this.rs.sold.push(it.i); this.shop.splice(this.shop.indexOf(it), 1);
+    Snd.sfx('buy'); this.tweens.add({ targets: it.s, x: this.player.x, y: this.player.y, alpha: 0, duration: 300, onComplete: () => it.s.destroy() }); it.pt.destroy();
+    this.game.events.emit('uncard');
+    if (it.id === 'potion') this.heal(1);
+    else { applyPower(run, it.id); this.refreshStats(); this.ps.hearts = run.hearts; this.makeOrbs(); this.game.events.emit('toast', it.id); }
+    this.game.events.emit('say', { name: 'Le Marchand', text: pick(Math.random, LINES.buy), dur: 2400 });
+    Save.save();
+  }
   // ---------- décors ----------
   addDecor(d) {
     if (d.k === 'vine') { const v = this.add.image(d.x, d.y, 'vine').setOrigin(0.5, 0).setDepth(13).setCrop(0, 0, 9, d.len); this.tweens.add({ targets: v, angle: { from: -2, to: 2 }, duration: 1800 + d.sway * 1400, yoyo: true, repeat: -1, ease: 'Sine.InOut', delay: d.sway * 900 }); }
@@ -733,14 +793,13 @@ class GameScene extends Phaser.Scene {
     this.npcs.forEach((n, i) => {
       const near = Math.abs(p.x - n.s.x) < 34;
       if (near && !n.near) this.talk(n, i);
-      if (!near && n.near && n.bubble) { const bb = n.bubble; n.bubble = null; this.tweens.add({ targets: bb, alpha: 0, duration: 300, onComplete: () => bb.destroy() }); }
+
       n.near = near;
     });
   }
   talk(n, i) {
     n.line = (n.line + 7 + i) % LINES.prisoner.length;
-    if (n.bubble) n.bubble.destroy();
-    n.bubble = bubble(this, n.s.x, n.s.y - 26, LINES.prisoner[n.line]); Snd.sfx('talk');
+    this.game.events.emit('say', { name: 'Prisonnier', text: LINES.prisoner[n.line] });
   }
   makeOrbs() {
     if (!this.ps.up.orbes || this.orbs) return;
@@ -767,6 +826,10 @@ class GameScene extends Phaser.Scene {
     if (!this.dead && !this.leaving) {
       if (this.stairs && Math.abs(p.x - this.stairs.x) < 16 && p.y > FLY - 40) { verb = 'Monter'; act = () => this.nextFloor(); }
       if (!verb && this.npcs) this.npcs.forEach((n, i) => { if (!verb && Math.abs(p.x - n.s.x) < 30) { verb = 'Parler'; act = () => this.talk(n, i); } });
+      const it = this.shopItemNear && this.shopItemNear();
+      if (it) { verb = 'Acheter'; act = () => this.buyItem(it); this.game.events.emit('card', { id: it.id, price: it.price, potion: it.id === 'potion', afford: Save.data.coins >= it.price }); this.cardOn = true; }
+      else if (this.cardOn) { this.cardOn = false; this.game.events.emit('uncard'); }
+      if (!verb && this.merchantX && Math.abs(p.x - this.merchantX) < 18) { verb = 'Parler'; act = () => this.game.events.emit('say', { name: 'Le Marchand', text: fill(pick(Math.random, LINES.merchantFloor.concat(LINES.merchant)), { f: this.run.floor }) }); }
       if (!verb && !this.ps.climb && this.ladderAt()) { verb = 'Grimper'; act = () => this.grabLadder(this.ladderAt()); }
       if (!verb) this.chests.forEach(c => { if (!verb && !c.open && Math.abs(p.x - c.s.x) < 18 && Math.abs(p.y - c.s.y) < 24) { verb = 'Ouvrir'; act = () => this.openChest(c); } });
     }
