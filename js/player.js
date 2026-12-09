@@ -74,6 +74,9 @@ const PlayerMixin = {
       this.pglow.setPosition(p.x, p.y);
       return;
     }
+    // bas maintenu sur une plateforme fine : on se laisse tomber
+    if (onG && c.cur.down && !dir && st.rolling <= 0 && this.onPlatform()) { st.downT = (st.downT || 0) + dt; if (st.downT > 0.14) { st.drop = 0.25; st.downT = 0; } }
+    else st.downT = 0;
     if (st.rolling > 0) {
       st.rolling -= dt;
       p.setVelocityX(st.face * 215);

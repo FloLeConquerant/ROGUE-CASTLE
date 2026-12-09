@@ -72,7 +72,9 @@ class TitleScene extends Phaser.Scene {
     title.setShadow(0, 0, '#3ee0b0', 10, true, true);
     this.tweens.add({ targets: title, y: 50, duration: 2200, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     this.add.text(240, 74, 'Un petit chevalier, un immense château', { fontFamily: FONT, fontSize: '9px', color: '#b9b0e0', stroke: '#0b0a14', strokeThickness: 3 }).setOrigin(0.5).setResolution(3);
-    const d = Save.data;
+    const d = Save.data; Meta.st();
+    this.time.delayedCall(700, () => Meta.check());
+    this.events.on('resume', () => { this.ctl.prime(); this.menu.refresh(); });
     this.confirmNew = 0; this.confirmReset = 0;
     this.menu = new Menu(this, 240, 176, [
       { label: () => 'Continuer — étage ' + (d.run ? d.run.floor : 1), hide: () => !d.run, act: () => this.startRun() },
@@ -81,6 +83,7 @@ class TitleScene extends Phaser.Scene {
         if (d.run) { d.run = null; Save.save(); }
         this.cameras.main.fadeOut(400, 0, 0, 0); this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Hub'));
       } },
+      { label: () => 'Hauts faits (' + Save.data.ach.length + '/' + ACH.length + ')', act: () => { this.scene.pause(); this.scene.launch('Ach'); } },
       { label: () => 'Son : ' + (Snd.on ? 'oui' : 'non'), act: () => { Snd.setOn(!Snd.on); d.sound = Snd.on; Save.save(); } },
       { label: () => this.confirmReset ? 'Tout effacer ? Confirme' : 'Recommencer à zéro', act: () => {
         if (!this.confirmReset) { this.confirmReset = 1; this.time.delayedCall(3000, () => { this.confirmReset = 0; this.menu.refresh(); }); return; }
@@ -193,7 +196,7 @@ class HubScene extends Phaser.Scene {
     const d = Save.data;
     d.run = { seed: (Math.random() * 1e9) | 0, floor: 1, hearts: 3, maxHearts: 3, ups: [], weapon: 'epee', room: 0, entry: 'start', rooms: {} };
     d.pending.forEach(u => applyPower(d.run, u));
-    d.pending = []; d.hubChest = false; d.coins = 0; Save.save();
+    d.pending = []; d.hubChest = false; d.coins = 0; d.prevBest = d.best || 0; Save.save();
     this.game.events.emit('hush');
     Snd.sfx('door');
     this.cameras.main.fadeOut(500, 0, 0, 0);
@@ -311,7 +314,25 @@ class TalkScene extends Phaser.Scene {
     on('hush', () => this.hush());
     on('card', d => this.showCard(d));
     on('uncard', () => this.hideCard());
+    this.achQ = []; this.achBusy = false;
+    on('ach', a => { this.achQ.push(a); if (!this.achBusy) this.nextAch(); });
     this.scale.on('resize', () => { this.hush(true); this.hideCard(); });
+  }
+  // bandeau « Haut fait débloqué »
+  nextAch() {
+    const a = this.achQ.shift(); if (!a) { this.achBusy = false; return; }
+    this.achBusy = true; this.scene.bringToTop();
+    const W = this.scale.width, w = 380, h = 58, c = this.add.container(W / 2, -40).setDepth(100);
+    const g = this.add.graphics();
+    g.fillStyle(0x0b0a14, 0.94).fillRoundedRect(-w / 2, 0, w, h, 6).lineStyle(2, 0xe8d8a8, 0.9).strokeRoundedRect(-w / 2, 0, w, h, 6);
+    g.lineStyle(1, 0x6ff7d0, 0.5).strokeRoundedRect(-w / 2 + 4, 4, w - 8, h - 8, 4);
+    const ic = this.add.image(-w / 2 + 30, h / 2, 'soul').setScale(2.2).setBlendMode('ADD');
+    const t1 = this.add.text(-w / 2 + 58, 9, 'Haut fait : ' + a.n, { fontFamily: TFONT, fontSize: '16px', fontStyle: '700', color: '#e8d8a8' });
+    const t2 = this.add.text(-w / 2 + 58, 33, a.d + ' · +' + a.r + ' âme' + (a.r > 1 ? 's' : ''), { fontFamily: FONT, fontSize: '12px', color: '#9ff7e0' });
+    c.add([g, ic, t1, t2]);
+    Snd.sfx('upgrade');
+    this.tweens.add({ targets: ic, scale: { from: 3.2, to: 2.2 }, duration: 500, ease: 'Back.Out' });
+    this.tweens.add({ targets: c, y: 14, duration: 350, ease: 'Back.Out', hold: 2600, yoyo: true, onComplete: () => { c.destroy(); this.nextAch(); } });
   }
   ornament(g, cx, y, w, col, a) {
     const seg = 40;
@@ -569,13 +590,38 @@ class DeathScene extends Phaser.Scene {
   create() {
     const ab = document.getElementById('actb'); if (ab) { ab.textContent = 'Action'; ab.classList.remove('ready'); }
     this.ctl = new Ctl(this); this.ctl.prime();
-    const d = Save.data;
+    const d = Save.data; Meta.check();
     centerWide(this); this.add.rectangle(480, 270, 3000, 540, 0x07060f);
-    const t = this.add.text(480, 170, 'Tu es tombé', { fontFamily: TFONT, fontSize: '50px', fontStyle: '700', color: '#ff5a6e', stroke: '#0b0a14', strokeThickness: 5 }).setOrigin(0.5).setAlpha(0);
-    this.add.text(480, 240, 'Étage ' + this.info.floor + ', vaincu par ' + this.info.by + '.', { fontFamily: FONT, fontSize: '20px', color: '#cfc8f0' }).setOrigin(0.5);
-    this.add.text(480, 280, (d.lostCoins ? d.lostCoins + ' pièces et tes pouvoirs s\'effacent avec toi.' : 'Tes pouvoirs s\'effacent avec toi.') + '\nTes âmes, elles, restent : ' + (d.souls || 0) + '.', { fontFamily: FONT, fontSize: '17px', color: '#9ff7e0', wordWrap: { width: 800 }, align: 'center', lineSpacing: 6 }).setOrigin(0.5);
-    this.add.text(480, 330, 'Morts : ' + d.deaths + ' · Record : étage ' + d.best, { fontFamily: FONT, fontSize: '16px', color: '#8f86b8' }).setOrigin(0.5);
-    this.hint = this.add.text(480, 395, 'Appuie pour revenir devant le château', { fontFamily: FONT, fontSize: '18px', color: '#6ff7d0' }).setOrigin(0.5).setAlpha(0);
+    const t = this.add.text(480, 110, 'Tu es tombé', { fontFamily: TFONT, fontSize: '46px', fontStyle: '700', color: '#ff5a6e', stroke: '#0b0a14', strokeThickness: 5 }).setOrigin(0.5).setAlpha(0);
+    this.add.text(480, 164, 'Étage ' + this.info.floor + ', vaincu par ' + this.info.by + '.', { fontFamily: FONT, fontSize: '19px', color: '#cfc8f0' }).setOrigin(0.5);
+    const g = this.add.graphics(); TalkScene.prototype.ornament.call(this, g, 480, 190, 460, 0xff8a9a, 0.6);
+    // bilan de la partie
+    const lr = d.lastRun || {};
+    const stats = [['Salles', lr.rooms || 0], ['Ennemis', lr.kills || 0], ['Combo max', 'x' + (lr.combo || 0)], ['Pièces', lr.coins || 0], ['Pouvoirs', lr.ups || 0]];
+    stats.forEach(([k, v], i) => {
+      const x = 480 + (i - 2) * 150;
+      const vt = this.add.text(x, 222, '0', { fontFamily: FONT, fontSize: '26px', color: '#efeaff' }).setOrigin(0.5);
+      this.add.text(x, 248, k, { fontFamily: FONT, fontSize: '13px', color: '#8f86b8' }).setOrigin(0.5);
+      const num = typeof v === 'number' ? v : parseInt(String(v).slice(1), 10) || 0, pre = typeof v === 'number' ? '' : 'x';
+      this.tweens.addCounter({ from: 0, to: num, duration: 700, delay: 300 + i * 120, onUpdate: tw => vt.setText(pre + Math.round(tw.getValue())), onComplete: () => { if (num) Snd.sfx('tick'); } });
+    });
+    if (lr.record) {
+      const rec = this.add.text(480, 284, '✦ Nouveau record : étage ' + this.info.floor + ' ✦', { fontFamily: TFONT, fontSize: '20px', fontStyle: '700', color: '#ffd76a' }).setOrigin(0.5).setAlpha(0);
+      this.tweens.add({ targets: rec, alpha: 1, scale: { from: 1.4, to: 1 }, duration: 400, delay: 1100, ease: 'Back.Out', onStart: () => Snd.sfx('upgrade') });
+    } else this.add.text(480, 284, 'Record : étage ' + d.best + ' · Morts : ' + d.deaths, { fontFamily: FONT, fontSize: '15px', color: '#8f86b8' }).setOrigin(0.5);
+    // ce qu'on garde et ce qui attend
+    this.add.text(480, 320, (d.lostCoins ? d.lostCoins + ' pièces et tes pouvoirs s\'effacent. ' : 'Tes pouvoirs s\'effacent. ') + 'Tes âmes restent : ' + (d.souls || 0) + '.', { fontFamily: FONT, fontSize: '16px', color: '#9ff7e0' }).setOrigin(0.5);
+    const np = Meta.nextPower();
+    if (np) {
+      const u = UPG[np], miss = u.s - (d.souls || 0);
+      this.add.image(480 - 170, 354, 'ic_' + np).setScale(1.6);
+      this.add.text(480 - 152, 354, miss <= 0 ? u.n + ' peut être réveillé à l\'autel !' : 'Encore ' + miss + ' âme' + (miss > 1 ? 's' : '') + ' pour réveiller ' + u.n + '.', { fontFamily: FONT, fontSize: '15px', color: miss <= 0 ? '#ffd76a' : '#cfc8f0' }).setOrigin(0, 0.5);
+    }
+    const na = Meta.next();
+    if (na) { const [v, gl] = Meta.progress(na); this.add.text(480, 384, 'Prochain haut fait : ' + na.n + ' — ' + na.d + (gl > 1 ? ' (' + v + '/' + gl + ')' : '') + ' · +' + na.r + ' âme' + (na.r > 1 ? 's' : ''), { fontFamily: FONT, fontSize: '14px', color: '#a49cc8' }).setOrigin(0.5); }
+    this.hint = this.add.text(480, 438, 'Appuie pour revenir devant le château', { fontFamily: FONT, fontSize: '18px', color: '#6ff7d0' }).setOrigin(0.5).setAlpha(0);
+    this.game.events.emit('hush'); this.game.events.emit('uncard');
+    this.time.delayedCall(900, () => Meta.check());
     this.tweens.add({ targets: t, alpha: 1, duration: 800 });
     this.ready = false;
     this.time.delayedCall(1000, () => { this.ready = true; this.tweens.add({ targets: this.hint, alpha: 1, duration: 400, yoyo: true, repeat: -1, hold: 600 }); });
@@ -599,7 +645,8 @@ class VictoryScene extends Phaser.Scene {
     this.add.text(480, 320, 'Âmes : ' + (Save.data.souls || 0) + ' · Victoires : ' + Save.data.wins, { fontFamily: FONT, fontSize: '18px', color: '#ffd76a' }).setOrigin(0.5);
     const h = this.add.text(480, 395, 'Appuie pour revenir devant le château', { fontFamily: FONT, fontSize: '18px', color: '#6ff7d0' }).setOrigin(0.5);
     this.tweens.add({ targets: h, alpha: 0.3, duration: 600, yoyo: true, repeat: -1 });
-    Snd.play('hub'); Snd.sfx('upgrade');
+    Snd.play('hub'); Snd.sfx('upgrade'); this.game.events.emit('hush'); this.game.events.emit('uncard');
+    this.time.delayedCall(900, () => Meta.check());
     this.ready = false; this.time.delayedCall(1200, () => this.ready = true);
     this.input.on('pointerdown', () => this.next());
   }
@@ -641,6 +688,6 @@ class VictoryScene extends Phaser.Scene {
     physics: { default: 'arcade', arcade: { gravity: { y: 900 }, tileBias: 20, debug: false } },
     input: { gamepad: true, activePointers: 3 },
     audio: { noAudio: true },
-    scene: [BootScene, TitleScene, HubScene, GameScene, UIScene, PauseScene, DeathScene, VictoryScene, RouletteScene, TalkScene, SoulScene]
+    scene: [BootScene, TitleScene, HubScene, GameScene, UIScene, PauseScene, DeathScene, VictoryScene, RouletteScene, TalkScene, SoulScene, AchScene]
   });
 })();

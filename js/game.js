@@ -5,12 +5,15 @@ const MAX_FLOOR = 10; // prototype : les Cachots, étages 1 à 10
 class GameScene extends Phaser.Scene {
   constructor() { super('Game'); }
   create() {
+    // la scène est réutilisée d'une salle à l'autre : on oublie tout ce qui appartenait à la salle précédente
+    // (sinon le marchand, l'escalier ou les PNJ restaient « actifs » à leur ancienne place)
+    Object.assign(this, { shop: null, merchantX: null, stairs: null, potionPick: null, npcs: null, minions: null, cardOn: false, barsImgs: [], stopping: false, ladders: [], movers: [], orbs: null, gold: false, boss: null, locked: false, combo: 0, comboT: 0 });
     this.ctl = new Ctl(this); this.ctl.prime();
     const run = this.run = Save.data.run;
     this.fl = genFloor(run.seed, run.floor);
     this.room = this.fl.rooms[run.room];
     const rs = this.rs = run.rooms[run.room] || (run.rooms[run.room] = { k: [], c: [] });
-    rs.v = 1;
+    if (!rs.v) Meta.add('rooms') ; rs.v = 1;
     const info = this.info = buildRoom(this.fl, this.room);
     const W = this.W = info.w * TS, H = this.H = RH * TS;
     this.dead = false; this.leaving = false; this.boss = null;
@@ -59,9 +62,10 @@ class GameScene extends Phaser.Scene {
     // joueur
     const entry = run.entry || 'start', cx = info.cx;
     const sy = FLY - 14;
-    const spawn = { L: [24, sy], R: [W - 24, sy], U: [cx * TS, 24], D: [(cx - 4) * TS + 8, sy] }[entry] || [44, sy];
+    const ex0 = Phaser.Math.Clamp(run.entryX || cx * TS, (cx - 2) * TS + 7, (cx + 2) * TS - 7);
+    const spawn = { L: [24, sy], R: [W - 24, sy], U: [ex0, 22], D: [ex0, FLY + 30] }[entry] || [44, sy];
     this.initPlayer(spawn[0], spawn[1]);
-    if (entry === 'D') this.player.setVelocityY(-120);
+    if (entry === 'D') { this.player.setVelocityY(-340); this.ps.drop = 0; }
     this.ps.face = entry === 'R' ? -1 : 1;
     this.ps.hearts = run.hearts; this.orbs = null; this.makeOrbs();
     if (this.player.preFX) this.player.preFX.addGlow(0x6ff7d0, 1.2, 0, false, 0.1, 4);
@@ -131,6 +135,13 @@ class GameScene extends Phaser.Scene {
     // ennemis
     this.spawnPt = { x: spawn[0], y: spawn[1] }; this.grace = 0.9; this.roomHadEnemies = false;
     info.enemies.forEach((d, i) => { if (!rs.k.includes(i)) { this.spawnEnemy(this.safeSpot(d), i); this.roomHadEnemies = true; } });
+    // rat doré : rare, il fuit et disparaît au bout de quelques secondes
+    const ct = this.room.type;
+    if (!rs.gr && !info.lock && info.enemies.length && ct !== 'boss' && ct !== 'safe' && ct !== 'start' && Math.random() < 0.07) {
+      rs.gr = 1;
+      const gx = spawn[0] < W / 2 ? W - 70 : 70;
+      if (this.solidAt(gx, FLY + 4) && !this.solidAt(gx, FLY - 8)) this.spawnGolden(gx);
+    }
     // salle verrouillée jusqu'à la défaite des ennemis
     this.locked = false;
     if (info.lock && this.enemies.countActive() > 0) this.time.delayedCall(350, () => this.lockRoom());
@@ -178,6 +189,35 @@ class GameScene extends Phaser.Scene {
     if (d.elite) { e.hp *= 2.5; e.coins *= 3; e.setScale(CHAR_SCALE * 1.2); e.elite = true; e.label += ' d\'élite'; e.aura = this.add.image(d.x, d.y, 'glow').setTint(0xb05cff).setAlpha(0.35).setBlendMode('ADD').setDepth(18); }
     return e;
   }
+  spawnGolden(x) {
+    const e = this.spawnEnemy({ kind: 'rat', x, y: FLY - 10 }, undefined);
+    e.golden = true; e.harmless = true; e.hp = 1.5; e.coins = 15; e.life = 8; e.spd = 95; e.label = 'le rat doré';
+    if (e.preFX) { e.preFX.clear(); e.preFX.addGlow(0xffd76a, 2.5, 0, false, 0.1, 6); }
+    e.setTint(0xffd76a);
+    e.glow = this.add.image(x, FLY - 10, 'glow').setTint(0xffd76a).setAlpha(0.5).setBlendMode('ADD').setDepth(18);
+    e.spark = this.time.addEvent({ delay: 140, loop: true, callback: () => { if (e.active) this.fx.emitParticleAt(e.x + Phaser.Math.Between(-6, 6), e.y - 4, 1); } });
+    e.once('destroy', () => e.spark.remove());
+    this.time.delayedCall(500, () => this.game.events.emit('say', { name: 'Rat doré', text: 'Un éclat d\'or file dans l\'ombre… Attrape-le avant qu\'il ne s\'échappe !', dur: 2600 }));
+  }
+  updateGolden(e, dt) {
+    const p = this.player, dx = p.x - e.x, b = e.body;
+    e.life -= dt; e.turnT = (e.turnT || 0) - dt;
+    if (e.glow) e.glow.setPosition(e.x, e.y);
+    if (e.life <= 0) {
+      e.dead = true; this.fx.explode(14, e.x, e.y); Snd.sfx('throw');
+      const t = this.add.text(e.x, e.y - 14, 'Il s\'est échappé…', { fontFamily: FONT, fontSize: '9px', color: '#ffd76a', stroke: '#0b0a14', strokeThickness: 3 }).setOrigin(0.5).setResolution(4).setDepth(41);
+      this.tweens.add({ targets: t, y: t.y - 14, alpha: 0, duration: 1100, onComplete: () => t.destroy() });
+      if (e.glow) e.glow.destroy(); e.destroy(); return;
+    }
+    if (e.life < 2) e.setAlpha(0.5 + 0.5 * Math.abs(Math.sin(e.life * 12)));
+    if (e.kb > 0) return;
+    if (Math.abs(dx) < 120 && e.turnT <= 0) e.dir = dx > 0 ? -1 : 1;
+    if ((b.blocked.left && e.dir < 0) || (b.blocked.right && e.dir > 0) || (b.blocked.down && !this.groundAhead(e, e.dir))) {
+      e.dir *= -1; e.turnT = 0.7;
+      if (b.blocked.down) e.setVelocityY(-230);
+    }
+    e.setVelocityX(e.dir * e.spd); e.setFlipX(e.dir < 0).setTexture(Math.floor(e.t * 14) % 2 ? 'rat1' : 'rat2');
+  }
   // Les ennemis n'apparaissent jamais à côté du héros
   safeSpot(d) {
     const sp = this.spawnPt, far = 130;
@@ -195,20 +235,33 @@ class GameScene extends Phaser.Scene {
     return Object.assign({}, d, { x: sp.x < this.W / 2 ? this.W - 48 : 48 });
   }
   solidAt(x, y) { const t = this.layer.getTileAtWorldXY(x, y); return !!t && t.index >= 0; }
+  // sol devant les pieds d'un ennemi (calé sur son corps physique, pas sur son sprite)
+  groundAhead(e, dir) { const b = e.body; return this.solidAt(e.x + dir * (b.halfWidth + 3), b.bottom + 4); }
+  wallAhead(e, dir) { const b = e.body; return this.solidAt(e.x + dir * (b.halfWidth + 3), b.bottom - 6); }
+  // demi-tour avec un petit délai pour éviter les zigzags
+  turn(e) { if ((e.turnT || 0) > 0) return; e.dir *= -1; e.turnT = 0.4; }
+  patrol(e) {
+    const b = e.body; e.turnT = (e.turnT || 0) - this.game.loop.delta / 1000;
+    if (!e.dir) e.dir = Math.random() < 0.5 ? -1 : 1;
+    if (b.blocked.left && e.dir < 0) { e.dir = 1; e.turnT = 0.4; }
+    else if (b.blocked.right && e.dir > 0) { e.dir = -1; e.turnT = 0.4; }
+    else if (b.blocked.down && (!this.groundAhead(e, e.dir) || this.wallAhead(e, e.dir))) this.turn(e);
+  }
   updateEnemies(dt) {
     const p = this.player, f = this.run.floor;
     this.enemies.getChildren().slice().forEach(e => {
       if (!e.active || e.dead) return;
       e.kb -= dt; e.t += dt; e.cd -= dt;
       if (e.boss) return this.updateBoss(e, dt);
+      if (e.y > this.H + 20 || e.x < -24 || e.x > this.W + 24) { this.killEnemy(e); return; }
       if (this.grace > 0) { if (e.body.allowGravity) e.setVelocityX(0); else e.setVelocity(0, 0); return; }
       const dx = p.x - e.x, dy = p.y - e.y, adx = Math.abs(dx), b = e.body;
+      if (e.golden) { this.updateGolden(e, dt); return; }
       if (e.kind === 'rat') {
         if (e.kb <= 0) {
-          if (b.blocked.left) e.dir = 1; else if (b.blocked.right) e.dir = -1;
-          else if (b.blocked.down && !this.solidAt(e.x + e.dir * 9, e.y + 9)) e.dir *= -1;
+          this.patrol(e);
           const see = adx < 90 && Math.abs(dy) < 18 && !this.dead;
-          if (see && this.solidAt(e.x + Math.sign(dx) * 9, e.y + 9)) e.dir = Math.sign(dx) || e.dir;
+          if (see && adx > 6 && this.groundAhead(e, Math.sign(dx))) e.dir = Math.sign(dx);
           e.setVelocityX(e.dir * (see ? e.spd * 1.8 : e.spd));
         }
         e.setFlipX(e.dir < 0).setTexture(Math.floor(e.t * 9) % 2 ? 'rat1' : 'rat2');
@@ -224,12 +277,9 @@ class GameScene extends Phaser.Scene {
           if (e.kb <= 0) {
             const chase = adx < 130 && Math.abs(dy) < 30 && !this.dead;
             let dir;
-            if (chase) { dir = Math.sign(dx) || 1; if (!this.solidAt(e.x + dir * 8, e.y + 12)) dir = 0; }
-            else {
-              if (b.blocked.left) e.dir = 1; if (b.blocked.right) e.dir = -1;
-              if (!this.solidAt(e.x + e.dir * 8, e.y + 12)) e.dir *= -1;
-              dir = e.dir;
-            }
+            if (chase && adx > 4) { dir = Math.sign(dx); if (!this.groundAhead(e, dir) || this.wallAhead(e, dir)) dir = 0; else e.dir = dir; }
+            else if (chase) dir = 0;
+            else { this.patrol(e); dir = e.dir; }
             e.setVelocityX(dir * (chase ? 44 + f * 2 : 24));
             if (dir) e.setFlipX(dir < 0);
             e.setTexture(dir ? ['skel1', 'skel2', 'skel3', 'skel2'][Math.floor(e.t * 7) % 4] : 'skel2');
@@ -245,8 +295,7 @@ class GameScene extends Phaser.Scene {
       } else if (e.kind === 'fou') {
         if (e.state === 'walk') {
           if (e.kb <= 0) {
-            if (b.blocked.left) e.dir = 1; if (b.blocked.right) e.dir = -1;
-            if (!this.solidAt(e.x + e.dir * 8, e.y + 12)) e.dir *= -1;
+            this.patrol(e);
             e.setVelocityX(e.dir * 20); e.setFlipX(e.dir < 0); e.setTexture(Math.floor(e.t * 4) % 2 ? 'fou1' : 'fou2');
             if (adx < 110 && Math.abs(dy) < 26 && e.cd <= 0 && !this.dead) { e.state = 'wind'; e.st = 0.5; e.face = Math.sign(dx) || 1; e.setFlipX(e.face < 0); e.setVelocityX(0); e.setTint(0xff7070); Snd.sfx('talk'); }
           }
@@ -324,16 +373,17 @@ class GameScene extends Phaser.Scene {
   killEnemy(e) {
     e.dead = true;
     if (e.idx !== undefined) this.rs.k.push(e.idx);
-    Save.data.kills++;
+    if (!e.golden) { Save.data.kills++; Meta.add('kills'); }
     this.fx.explode(14, e.x, e.y);
     Snd.sfx('kill');
     this.dropCoins(e.x, e.y - 4, e.coins || 1);
     if (e.elite && Math.random() < 0.15) this.dropSouls(e.x, e.y, 1);
+    if (e.golden) { this.dropSouls(e.x, e.y, 1); Meta.add('golden'); this.game.events.emit('banner', 'Rat doré attrapé !', 'Une âme et une poignée d\'or'); if (e.glow) e.glow.destroy(); }
     if (e.crown) e.crown.destroy();
     for (let i = 0; i < 5; i++) { const w = this.add.image(e.x + Phaser.Math.Between(-6, 6), e.y, 'glow').setTint(0x6ff7d0).setScale(0.12).setBlendMode('ADD').setDepth(31); this.tweens.add({ targets: w, y: w.y - 30 - Math.random() * 20, x: w.x + Phaser.Math.Between(-10, 10), alpha: 0, duration: 700 + Math.random() * 400, onComplete: () => w.destroy() }); }
     if (e.boss) this.bossDefeated(e);
     e.destroy();
-    if (!e.boss && this.roomHadEnemies && !this.boss && this.enemies.getChildren().every(o => o.dead || !o.active || o === e)) this.roomCleared();
+    if (!e.boss && this.roomHadEnemies && !this.boss && this.enemies.getChildren().every(o => o.dead || !o.active || o === e || o.golden)) this.roomCleared();
   }
   roomCleared() {
     this.roomHadEnemies = false;
@@ -345,7 +395,7 @@ class GameScene extends Phaser.Scene {
   }
   addCombo() {
     this.combo = (this.comboT > 0 ? (this.combo || 0) : 0) + 1; this.comboT = 2.2;
-    this.registry.set('combo', this.combo);
+    this.registry.set('combo', this.combo); Meta.max('maxCombo', this.combo);
     if (this.combo % 10 === 0) { Snd.sfx('upgrade'); this.dropCoins(this.player.x, this.player.y - 20, 1 + this.combo / 10); this.game.events.emit('combo', this.combo); }
   }
   hitStop(ms) {
@@ -397,7 +447,7 @@ class GameScene extends Phaser.Scene {
       this.rs.b = 1; Snd.sfx('break'); this.cameras.main.shake(200, 0.008);
       if (this.room.secret !== undefined) {
         const sid = this.room.ex[this.room.secret]; this.run.rooms[sid] = this.run.rooms[sid] || { k: [], c: [] };
-        Snd.sfx('upgrade'); this.game.events.emit('banner', 'Passage secret', 'Une salle cachée apparaît sur la carte'); Save.save();
+        Snd.sfx('upgrade'); this.game.events.emit('banner', 'Passage secret', 'Une salle cachée apparaît sur la carte'); Meta.add('secrets'); Save.save();
       }
     }
   }
@@ -415,7 +465,7 @@ class GameScene extends Phaser.Scene {
     if (this.dead) return;
     const run = this.run, R = rngOf(run.seed, run.floor, run.room, 'loot', run.ups.length);
     const id = rollPower(R, run), u = UPG[id];
-    applyPower(run, id); Save.save();
+    applyPower(run, id); Meta.add('chests'); Save.save();
     // roulette : la partie se met en pause le temps qu'elle tourne
     this.ps.atk = 0; this.slash.setVisible(false); this.slash2.setVisible(false);
     this.scene.pause();
@@ -452,7 +502,7 @@ class GameScene extends Phaser.Scene {
   collect(o) {
     if (!o.active || o.taken) return;
     if (o.kind === 'coin' && this.time.now - o.born > 250) {
-      o.taken = true; Save.data.coins += o.val; Snd.sfx('coin'); o.destroy();
+      o.taken = true; Save.data.coins += o.val; Meta.max('richest', Save.data.coins); Snd.sfx('coin'); o.destroy();
     }
   }
   updatePickups() {
@@ -479,7 +529,7 @@ class GameScene extends Phaser.Scene {
       Save.save(); return;
     }
     if (st.climb) { st.climb = null; this.player.body.setAllowGravity(true); }
-    run.hearts--; st.hearts = run.hearts; this.combo = 0; this.comboT = 0; this.registry.set('combo', 0);
+    run.floorHit = true; run.hearts--; st.hearts = run.hearts; this.combo = 0; this.comboT = 0; this.registry.set('combo', 0);
     st.inv = 1.1; st.atk = 0; st.rolling = 0; this.player.angle = 0; this.slash.setVisible(false);
     const dir = this.player.x < src.x ? -1 : 1;
     this.player.setVelocity(dir * 160, -200); st.lock = 0.25;
@@ -500,6 +550,7 @@ class GameScene extends Phaser.Scene {
     const d = Save.data, floor = this.run.floor;
     const by = src && (src.bname || src.label) || 'le château';
     d.lostCoins = d.coins; d.coins = 0;
+    d.lastRun = Object.assign({ floor, record: floor > (d.prevBest || 0), coins: d.lostCoins, ups: this.run.ups.length }, this.run.st || {});
     d.deaths++; d.lastDeath = { floor, by, boss: !!(src && src.bname) }; d.best = Math.max(d.best, floor); d.run = null; Save.save();
     this.tweens.add({ targets: p, angle: 540, alpha: 0.3, duration: 1200 });
     this.time.delayedCall(1500, () => { this.scene.stop('UI'); this.scene.start('Death', { floor, by }); });
@@ -632,9 +683,12 @@ class GameScene extends Phaser.Scene {
     this.cameras.main.flash(400, 255, 255, 255); this.cameras.main.shake(500, 0.012);
     Snd.sfx('roar'); Snd.play('floor', this.run.floor);
     this.seal(false);
-    const n = this.fl.bossKind === 'geolier' ? 3 : 1;
+    const flaw = !this.run.floorHit, n = (this.fl.bossKind === 'geolier' ? 3 : 1) + (flaw ? 1 : 0);
+    const st = Meta.st(); st.bosses[this.fl.bossKind] = (st.bosses[this.fl.bossKind] || 0) + 1;
+    if (flaw) st.flaw++;
     this.time.delayedCall(500, () => this.dropSouls(e.x, e.y, n));
-    this.time.delayedCall(900, () => { this.makeStairs(); this.game.events.emit('banner', e.bname + ' est vaincu', 'Il laisse ' + n + ' âme' + (n > 1 ? 's' : '') + ' derrière lui'); });
+    this.time.delayedCall(900, () => { this.makeStairs(); this.game.events.emit('banner', e.bname + ' est vaincu', flaw ? 'Étage sans une égratignure : ' + n + ' âmes !' : 'Il laisse ' + n + ' âme' + (n > 1 ? 's' : '') + ' derrière lui'); });
+    this.time.delayedCall(2600, () => Meta.check());
     Save.save();
   }
   makeStairs() {
@@ -651,7 +705,7 @@ class GameScene extends Phaser.Scene {
       this.cameras.main.once('camerafadeoutcomplete', () => { this.scene.stop('UI'); this.scene.start('Victory'); });
       return;
     }
-    run.floor++; run.room = 0; run.entry = 'start'; run.rooms = {};
+    run.floor++; run.room = 0; run.entry = 'start'; run.rooms = {}; run.floorHit = false;
     run.hearts = Math.min(run.maxHearts, run.hearts + 1);
     if (run.ups.includes('bouclier')) run.shield = true;
     d.best = Math.max(d.best, run.floor); Save.save();
@@ -778,7 +832,7 @@ class GameScene extends Phaser.Scene {
   }
   go(d) {
     this.leaving = true;
-    const run = this.run; run.room = this.room.ex[d]; run.entry = OPP[d]; Save.save();
+    const run = this.run; run.room = this.room.ex[d]; run.entry = OPP[d]; run.entryX = this.player.x; Save.save();
     this.physics.pause();
     this.cameras.main.fadeOut(120, 0, 0, 0);
     this.cameras.main.once('camerafadeoutcomplete', () => this.scene.restart());

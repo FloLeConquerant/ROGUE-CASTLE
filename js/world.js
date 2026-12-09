@@ -158,7 +158,7 @@ function buildRoom(fl, room) {
   if (ex.L !== undefined) for (let y = FL - 4; y < FL; y++) g[y][0] = -1;
   if (ex.R !== undefined) for (let y = FL - 4; y < FL; y++) g[y][w - 1] = -1;
   if (ex.U !== undefined) for (let x = cx - 2; x <= cx + 1; x++) g[0][x] = -1;
-  if (ex.D !== undefined) for (let x = cx - 2; x <= cx + 1; x++) for (let y = FL; y < h; y++) g[y][x] = -1;
+  if (ex.D !== undefined) for (let x = cx - 2; x <= cx + 1; x++) for (let y = FL; y < h; y++) g[y][x] = y === FL ? 2 : -1;
   const plat = (y, x0, x1) => { for (let x = Math.max(1, x0); x <= Math.min(w - 2, x1); x++) if (g[y][x] === -1) g[y][x] = 2; };
   const reserved = x => x < 6 || x > w - 7 || (x >= cx - 5 && x <= cx + 4);
   if (ex.U !== undefined) { plat(8, cx - 5, cx + 1); plat(4, cx - 3, cx + 2); }
