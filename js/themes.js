@@ -3,6 +3,7 @@
 const THEME_ORDER = ['cachots', 'cuisines', 'biblio', 'apparts', 'trone'];
 const THEMES = {
   cachots: {
+    gold: { bg: 0xffffff, arch: 0xe8c890, water: [0x7fd6ff, 0xc9f0ff, 0x3ea8d8] },
     name: 'Les Cachots', short: 'Cachots', tile: 'brick', tc: ['#3a3358', '#332d4f', '#51497a', '#16121f'], ta: ['#2e2848', '#28233f', '#433c66', '#120f1a'],
     top: ['#17594b', '#3ee0b0', '#2fbf9a', '#1f8a70'], ledge: ['#5d5486', '#8178b0', '#3a3358'], tip: '#3ee0b0',
     bg: 'brick', bc: ['#191530', '#16122a', '#221d3d', '#0c0a16'], bgTint: 0x8a82b0, arch: 0xffffff, torch: 0xff9a3a, glow: 0x3ee0b0, window: 'window',
@@ -11,6 +12,7 @@ const THEMES = {
     music: { root: 50, scale: 'minor', bpm: 58, flavor: 'bells' }
   },
   cuisines: {
+    gold: { bg: 0xffc898, arch: 0xf0b070, water: [0xc0304a, 0xe05a6a, 0x8a1a2a] },
     name: 'Les Cuisines', short: 'Cuisines', tile: 'brick', tc: ['#5a3430', '#4e2c2a', '#7a4a3e', '#1e1012'], ta: ['#46282a', '#3e2224', '#5e3a34', '#180c0e'],
     top: ['#3a2a1a', '#ffb347', '#c87a2a', '#8a4a1a'], ledge: ['#6a4a3a', '#9a6a4a', '#4a2e22'], tip: '#ffb347',
     bg: 'kitchen', bc: ['#2a1a1c', '#24161a', '#3a2426', '#120a0c'], bgTint: 0xb08a80, arch: 0xd8a890, torch: 0xff8a3a, glow: 0xff9a3a, window: 'window2',
@@ -19,6 +21,7 @@ const THEMES = {
     music: { root: 52, scale: 'dorian', bpm: 66, flavor: 'pluck' }
   },
   biblio: {
+    gold: { bg: 0xb8d0ff, arch: 0xa8c0f0, water: [0x6ff7d0, 0xb8fff0, 0x2fbf9a] },
     name: 'La Bibliothèque', short: 'Bibliothèque', tile: 'wood', tc: ['#4a3426', '#3e2c20', '#6a4a34', '#160e0a'], ta: ['#3a281e', '#32221a', '#54402e', '#120a08'],
     top: ['#2a1e14', '#e8d8a8', '#b8a070', '#8a7050'], ledge: ['#6a4e36', '#9a7a52', '#4a3424'], tip: '#e8d8a8',
     bg: 'shelves', bc: ['#1c1420', '#18101a', '#2a1e28', '#0c080c'], bgTint: 0xb0a0b8, arch: 0xc8b8a0, torch: 0xffc870, glow: 0xb8a0ff, window: 'window2',
@@ -27,6 +30,7 @@ const THEMES = {
     music: { root: 48, scale: 'harmonic', bpm: 54, flavor: 'harpsi' }
   },
   apparts: {
+    gold: { bg: 0xffc0e0, arch: 0xf0b8d8, water: [0xffe08a, 0xfff3c0, 0xd4a640] },
     name: 'Les Appartements', short: 'Appartements', tile: 'block', tc: ['#4a3a5e', '#433454', '#67527f', '#1a1222'], ta: ['#3e3050', '#382a48', '#5a4872', '#150e1c'],
     top: ['#5a3a1a', '#ffd76a', '#d4a640', '#a07a2a'], ledge: ['#7a5a3a', '#d4a640', '#4a3424'], tip: '#ffd76a',
     bg: 'wallpaper', bc: ['#2a1632', '#24122c', '#3a2246', '#120a16'], bgTint: 0xc0a8c8, arch: 0xe8c890, torch: 0xffb347, glow: 0xd070ff, window: 'window2',
@@ -35,6 +39,7 @@ const THEMES = {
     music: { root: 53, scale: 'minor', bpm: 62, flavor: 'waltz' }
   },
   trone: {
+    gold: { bg: 0xff9a9a, arch: 0xe08080, water: [0xff3b2a, 0xff9a3a, 0xa81a10] },
     name: 'La Salle du trône', short: 'Salle du trône', tile: 'marble', tc: ['#2a2434', '#24202e', '#4a4058', '#0c0a10'], ta: ['#221e2c', '#1e1a26', '#3a3248', '#0a080c'],
     top: ['#5a1a1a', '#ff5a3a', '#c8302a', '#8a1a1a'], ledge: ['#3a3248', '#d4a640', '#221e2c'], tip: '#ffd76a',
     bg: 'marble', bc: ['#1a1420', '#16101c', '#262030', '#08060a'], bgTint: 0xa898b8, arch: 0xd8b0a0, torch: 0xff5a3a, glow: 0xff4a3a, window: 'stained',

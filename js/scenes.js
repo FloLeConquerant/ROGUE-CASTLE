@@ -412,6 +412,8 @@ class SoulScene extends Phaser.Scene {
     this.soulT = this.add.text(480, 92, '', { fontFamily: FONT, fontSize: '17px', color: '#9ff7e0' }).setOrigin(0.5);
     this.add.text(480, 116, 'Les pouvoirs réveillés peuvent sortir de la roulette et chez le marchand.', { fontFamily: FONT, fontSize: '13px', color: '#8f86b8' }).setOrigin(0.5);
     this.ids = Object.keys(UPG).filter(k => UPG[k].s).sort((a, b) => UPG[a].s - UPG[b].s);
+    this.list = this.add.container(0, 0);
+    const mk = this.make.graphics({ add: false }); mk.fillStyle(0xffffff).fillRect(0, 132, 3000, 340); this.list.setMask(mk.createGeometryMask());
     this.rows = this.ids.map((id, i) => {
       const y = 152 + i * 40, u = UPG[id];
       const bg = this.add.rectangle(480, y, 640, 36, 0x16121f, 0.9).setStrokeStyle(1, 0x51497a).setInteractive({ useHandCursor: true });
@@ -419,12 +421,20 @@ class SoulScene extends Phaser.Scene {
       const n = this.add.text(214, y - 8, u.n, { fontFamily: TFONT, fontSize: '15px', fontStyle: '700', color: '#efeaff' }).setOrigin(0, 0.5);
       const d = this.add.text(214, y + 9, u.d, { fontFamily: FONT, fontSize: '11px', color: '#b9b0e0' }).setOrigin(0, 0.5);
       const c = this.add.text(790, y, '', { fontFamily: FONT, fontSize: '15px', color: '#9ff7e0' }).setOrigin(1, 0.5);
-      bg.on('pointerdown', () => { if (this.sel === i) this.buy(); else { this.sel = i; this.refresh(); } });
+      bg.on('pointerup', (pt) => { if (this.dragged) return; if (pt.y < 132 || pt.y > 472) return; if (this.sel === i) this.buy(); else { this.sel = i; this.refresh(); } });
+      this.list.add([bg, ic, n, d, c]);
       return { bg, ic, n, d, c, id };
     });
-    this.back = this.add.text(480, 152 + this.ids.length * 40 + 14, 'Retour', { fontFamily: FONT, fontSize: '18px', color: '#cfc8f0', padding: { x: 14, y: 4 } }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    // défilement : glisser au doigt, molette, ou flèches
+    this.scroll = 0; this.maxScroll = Math.max(0, this.ids.length * 40 - 320);
+    this.input.on('pointerdown', (pt) => { this.dragY = pt.y; this.drag0 = this.scroll; this.dragged = false; });
+    this.input.on('pointermove', (pt) => { if (!pt.isDown || this.dragY === undefined) return; const dy = pt.y - this.dragY; if (Math.abs(dy) > 6) this.dragged = true; if (this.dragged) this.setScroll(this.drag0 - dy); });
+    this.input.on('wheel', (pt, o, dx, dy) => this.setScroll(this.scroll + dy * 0.5));
+    this.add.text(822, 140, '▲', { fontFamily: FONT, fontSize: '14px', color: '#6a6290' }).setOrigin(0.5).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.setScroll(this.scroll - 120));
+    this.add.text(822, 464, '▼', { fontFamily: FONT, fontSize: '14px', color: '#6a6290' }).setOrigin(0.5).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.setScroll(this.scroll + 120));
+    this.back = this.add.text(480, 494, 'Retour', { fontFamily: FONT, fontSize: '18px', color: '#cfc8f0', padding: { x: 14, y: 4 } }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     this.back.on('pointerdown', () => this.close());
-    this.msg = this.add.text(480, 152 + this.ids.length * 40 + 46, '', { fontFamily: FONT, fontSize: '14px', color: '#ffd76a' }).setOrigin(0.5);
+    this.msg = this.add.text(480, 522, '', { fontFamily: FONT, fontSize: '14px', color: '#ffd76a' }).setOrigin(0.5);
     this.sel = 0; this.refresh();
   }
   refresh() {
@@ -436,6 +446,7 @@ class SoulScene extends Phaser.Scene {
       r.ic.setAlpha(has ? 1 : 0.55); r.n.setColor(has ? '#9ff7e0' : '#efeaff');
       r.c.setText(has ? 'Réveillé' : u.s + ' âme' + (u.s > 1 ? 's' : '')).setColor(has ? '#6ff7d0' : d.souls >= u.s ? '#9ff7e0' : '#8a6a8a');
     });
+    if (this.sel < this.rows.length) { const y = this.sel * 40; if (y - this.scroll > 280) this.setScroll(y - 280); else if (y - this.scroll < 0) this.setScroll(y); }
     this.back.setColor(this.sel === this.rows.length ? '#6ff7d0' : '#cfc8f0').setText(this.sel === this.rows.length ? '› Retour ‹' : 'Retour');
   }
   buy() {
@@ -448,6 +459,7 @@ class SoulScene extends Phaser.Scene {
     this.tweens.add({ targets: r.ic, scale: { from: 3.2, to: 2 }, duration: 300 });
     this.refresh();
   }
+  setScroll(v) { this.scroll = Phaser.Math.Clamp(v, 0, this.maxScroll); this.list.y = -this.scroll; }
   close() { document.body.classList.remove('nopause'); this.scene.stop(); this.scene.resume('Hub'); }
   update() {
     this.ctl.update(); const n = this.rows.length + 1;
@@ -577,7 +589,8 @@ class PauseScene extends Phaser.Scene {
       this.add.text(640, 80, 'Arme : ' + WEAPONS[run.weapon].n, { fontFamily: FONT, fontSize: '16px', color: '#cfc8f0' });
       const ups = run.ups;
       if (!ups.length) this.add.text(640, 112, 'Aucun pouvoir pour l\'instant.\nOuvre des coffres !', { fontFamily: FONT, fontSize: '15px', color: '#8f86b8' });
-      ups.slice(0, 11).forEach((k, i) => { const y = 120 + i * 26; this.add.image(652, y, 'ic_' + k).setScale(1.4); this.add.text(670, y, UPG[k].n, { fontFamily: FONT, fontSize: '14px', color: '#efeaff' }).setOrigin(0, 0.5); });
+      if (ups.length > 10) { ups.forEach((k, i) => this.add.image(656 + (i % 7) * 30, 126 + Math.floor(i / 7) * 30, 'ic_' + k).setScale(1.6)); this.add.text(640, 104 + Math.ceil(ups.length / 7) * 30 + 22, ups.length + ' pouvoirs', { fontFamily: FONT, fontSize: '13px', color: '#8f86b8' }); }
+      else ups.forEach((k, i) => { const y = 120 + i * 26; this.add.image(652, y, 'ic_' + k).setScale(1.4); this.add.text(670, y, UPG[k].n, { fontFamily: FONT, fontSize: '14px', color: '#efeaff' }).setOrigin(0, 0.5); });
       this.add.text(330, 400, themeOf(run.floor).name + ' · étage ' + run.floor + '   ■ toi  ● repos  ● boss', { fontFamily: FONT, fontSize: '14px', color: '#8f86b8' }).setOrigin(0.5);
     }
     this.menu = new Menu(this, 480, 440, [

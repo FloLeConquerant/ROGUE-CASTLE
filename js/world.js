@@ -43,7 +43,25 @@ const UPG = {
   lasso: { n: 'Lasso', d: '2e arme : frappe de loin, repousse loin (sauf boss). Bouton Action pour changer', p: 40, c: 0xd9a066, s: 3 },
   orbes: { n: 'Orbes arcaniques', d: 'Deux orbes tournent autour de toi et blessent', p: 55, w: 0.6, c: 0xb05cff, s: 3 },
   bouclier: { n: "Bouclier d'âme", d: 'Prend un coup à ta place, revient à chaque étage', p: 45, w: 0.8, c: 0x7fd6ff, s: 3 },
-  seconde: { n: 'Seconde chance', d: 'Une fois par partie, tu te relèves avec 2 cœurs', p: 60, w: 0.35, c: 0x6ff7d0, s: 5 }
+  seconde: { n: 'Seconde chance', d: 'Une fois par partie, tu te relèves avec 2 cœurs', p: 60, w: 0.35, c: 0x6ff7d0, s: 5 },
+  // v0.12 : inspirés des grands roguelikes, à la sauce du château
+  feu: { n: 'Lame ardente', d: 'Tes coups enflamment les ennemis (brûlure 3 s)', p: 40, c: 0xff7a2a },
+  crit: { n: 'Œil du bourreau', d: '+15 % de chances de coup critique (dégâts x2)', p: 35, c: 0xff3b3b },
+  epines: { n: 'Armure à épines', d: 'Quand tu es touché, des épines blessent tout autour', p: 35, c: 0xb0b8d0 },
+  pieds: { n: 'Bottes de plume', d: 'Tu cours 20 % plus vite', p: 25, c: 0xc9f0ff },
+  ruee: { n: 'Charge du chevalier', d: 'Ta roulade blesse les ennemis traversés', p: 40, c: 0x7fd6ff },
+  givre: { n: 'Lame de givre', d: '1 coup sur 4 gèle l\'ennemi un instant (pas les boss)', p: 45, c: 0x9fdcff, s: 2 },
+  rage: { n: 'Rage du dernier cœur', d: 'Avec 1 seul cœur, tes dégâts doublent', p: 35, c: 0xff4a5a, s: 2 },
+  plume: { n: 'Plume de corbeau', d: '+1 saut en l\'air (s\'ajoute aux ailes)', p: 40, c: 0x8a7ab0, s: 2 },
+  foudre: { n: 'Éclair en chaîne', d: 'Tous les 4 coups, la foudre frappe 3 ennemis proches', p: 50, c: 0xfff07a, s: 3 },
+  vampire: { n: 'Soif du vampire', d: 'Tous les 12 ennemis vaincus, tu regagnes 1 cœur', p: 50, w: 0.7, c: 0xc0304a, s: 3 },
+  poudre: { n: 'Poudre noire', d: 'Ta roulade laisse une charge qui explose derrière toi', p: 45, c: 0xffa040, s: 3 },
+  pacte: { n: 'Pacte de sang', d: 'Dégâts x2, mais 1 cœur maximum en moins', p: 30, w: 0.6, c: 0x8a1020, s: 3 },
+  hache: { n: 'Hache du bourreau', d: 'Arme : très lente, mais frappe très fort', p: 45, weapon: 1, c: 0xdfe4f5, s: 3 },
+  familier: { n: 'Chauve-souris familière', d: 'Une petite chauve-souris te suit et tire sur les ennemis', p: 55, w: 0.6, c: 0xb05cff, s: 4 },
+  voile: { n: 'Voile de la Veilleuse', d: 'Après un coup reçu, tu restes intouchable 2 fois plus longtemps', p: 40, c: 0x6ff7d0, s: 4 },
+  faux: { n: 'Faux du fossoyeur', d: 'Arme : très longue portée, chaque ennemi vaincu a 1 chance sur 8 de rendre un cœur', p: 50, weapon: 1, c: 0xdfe4f5, s: 4 },
+  moisson: { n: 'Moisson d\'âmes', d: 'Chaque boss laisse 1 âme de plus', p: 70, w: 0.35, c: 0x6ff7d0, s: 5 }
 };
 function wpick(R, ids) { const tot = ids.reduce((a, k) => a + (UPG[k].w || 1), 0); let r = R() * tot; for (const k of ids) { r -= UPG[k].w || 1; if (r <= 0) return k; } return ids[ids.length - 1]; }
 function rollPower(R, run) {
@@ -56,13 +74,15 @@ function rollPower(R, run) {
 function applyPower(run, id) {
   const u = UPG[id];
   if (u.weapon) run.weapon = id;
-  else { run.ups.push(id); if (id === 'coeur') { run.maxHearts++; run.hearts++; } if (id === 'bouclier') run.shield = true; }
+  else { run.ups.push(id); if (id === 'coeur') { run.maxHearts++; run.hearts++; } if (id === 'bouclier') run.shield = true; if (id === 'pacte') { run.maxHearts = Math.max(1, run.maxHearts - 1); run.hearts = Math.min(run.hearts, run.maxHearts); } }
 }
 const WEAPONS = {
   epee: { n: 'Petite épée', dmg: 1, reach: 20, dur: 0.24 },
   longue: { n: 'Épée longue', dmg: 1.6, reach: 28, dur: 0.34 },
   lasso: { n: 'Lasso', dmg: 0.8, reach: 42, dur: 0.32 },
-  dague: { n: 'Dague rapide', dmg: 0.7, reach: 15, dur: 0.15 }
+  dague: { n: 'Dague rapide', dmg: 0.7, reach: 15, dur: 0.15 },
+  hache: { n: 'Hache du bourreau', dmg: 2.4, reach: 25, dur: 0.48 },
+  faux: { n: 'Faux du fossoyeur', dmg: 1.15, reach: 36, dur: 0.32 }
 };
 const isUnlocked = k => !UPG[k].s || (Save.data && Save.data.unlocked.includes(k));
 function availableUpgrades(owned) {

@@ -5,11 +5,12 @@ function statsFromRun(run) {
   const lasso = !!(run && run.lasso && ups.includes('lasso'));
   const wp = lasso ? WEAPONS.lasso : WEAPONS[(run && run.weapon) || 'epee'];
   return {
-    up: { double: ups.includes('double'), accroche: ups.includes('accroche'), lame: ups.includes('lame'), aimant: ups.includes('aimant'), dbl: ups.includes('dbl'), orbes: ups.includes('orbes') },
+    up: { double: ups.includes('double'), accroche: ups.includes('accroche'), lame: ups.includes('lame'), aimant: ups.includes('aimant'), dbl: ups.includes('dbl'), orbes: ups.includes('orbes'), feu: ups.includes('feu'), givre: ups.includes('givre'), foudre: ups.includes('foudre'), rage: ups.includes('rage'), epines: ups.includes('epines'), ruee: ups.includes('ruee'), poudre: ups.includes('poudre'), vampire: ups.includes('vampire'), familier: ups.includes('familier'), voile: ups.includes('voile'), moisson: ups.includes('moisson') },
+    crit: 0.12 + (ups.includes('crit') ? 0.15 : 0), speed: ups.includes('pieds') ? 134 : 112,
     lasso, knock: lasso ? 330 : 130,
-    dmg: wp.dmg * (1 + 0.5 * cnt('force')), reach: wp.reach, adur: wp.dur * (ups.includes('vif') ? 0.7 : 1),
+    dmg: wp.dmg * (1 + 0.5 * cnt('force')) * (ups.includes('pacte') ? 2 : 1), reach: wp.reach, adur: wp.dur * (ups.includes('vif') ? 0.7 : 1),
     rollDur: ups.includes('roulade') ? 0.42 : 0.3, rollCool: ups.includes('roulade') ? 0.22 : 0.45,
-    maxJumps: ups.includes('double') ? 1 : 0
+    maxJumps: (ups.includes('double') ? 1 : 0) + (ups.includes('plume') ? 1 : 0)
   };
 }
 const PlayerMixin = {
@@ -85,7 +86,7 @@ const PlayerMixin = {
       p.angle += st.face * 1300 * dt;
       if (st.rolling <= 0) p.angle = 0;
     } else {
-      if (st.lock <= 0) p.setVelocityX(Phaser.Math.Linear(b.velocity.x, dir * 112, onG ? 0.55 : 0.2));
+      if (st.lock <= 0) p.setVelocityX(Phaser.Math.Linear(b.velocity.x, dir * (st.speed || 112), onG ? 0.55 : 0.2));
       if (dir !== 0 && st.atk <= 0) st.face = dir;
       let wall = 0;
       if (st.up.accroche && !onG) { if (b.blocked.left && dir < 0) wall = -1; if (b.blocked.right && dir > 0) wall = 1; }
@@ -100,7 +101,7 @@ const PlayerMixin = {
       if (!c.cur.jump && st.jumping && b.velocity.y < -120) { p.setVelocityY(b.velocity.y * 0.45); st.jumping = false; }
       if (b.velocity.y >= 0) st.jumping = false;
       if (c.pressed('roll') && st.rollCd <= 0 && (onG || st.airRoll)) {
-        st.rolling = st.rollDur; st.rollCd = st.rollDur + st.rollCool; st.inv = Math.max(st.inv, st.rollDur + 0.04);
+        st.rolling = st.rollDur; st.rollCd = st.rollDur + st.rollCool; st.inv = Math.max(st.inv, st.rollDur + 0.04); st.rollHit = new Set(); if (this.onRollStart) this.onRollStart();
         if (!onG) { st.airRoll = false; p.setVelocityY(Math.min(b.velocity.y, 0)); }
         if (dir) st.face = dir; st.atk = 0; this.slash.setVisible(false);
         Snd.sfx('roll'); this.dust.explode(6, p.x, b.bottom);

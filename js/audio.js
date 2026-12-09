@@ -64,6 +64,9 @@ const Snd = {
       case 'slam': this.tone('sine', 100, 30, 0.45, 0.45); this.noise(0.3, 0.4, 'lowpass', 900, 80); break;
       case 'throw': this.tone('square', 640, 300, 0.12, 0.08); break;
       case 'talk': this.tone('square', 300 + Math.random() * 200, 280, 0.05, 0.05); break;
+      case 'clink2': [2600, 3400, 2100].forEach((f, i) => this.tone('triangle', f, f * 0.98, 0.18, 0.06, i * 0.03)); this.noise(0.12, 0.15, 'highpass', 6000, 4000); break;
+      case 'zap': this.noise(0.18, 0.4, 'highpass', 5000, 1800); this.tone('sawtooth', 1200, 200, 0.15, 0.12); this.tone('square', 90, 60, 0.12, 0.15, 0.03); break;
+      case 'boom': this.tone('sine', 120, 28, 0.55, 0.5); this.noise(0.45, 0.5, 'lowpass', 1800, 60); break;
       case 'crit': this.tone('square', 880, 220, 0.12, 0.16); this.noise(0.1, 0.35, 'highpass', 3000, 1500); break;
       case 'clear': [523, 784, 1047].forEach((f, i) => this.tone('triangle', f, f, 0.18, 0.1, i * 0.08)); break;
       case 'tick': this.tone('square', 1400, 1100, 0.03, 0.05); break;
