@@ -103,6 +103,7 @@ class TitleScene extends Phaser.Scene {
 class HubScene extends Phaser.Scene {
   constructor() { super('Hub'); }
   create() {
+    this.entering = false; this.sayT = 0; this.tipHold = 0; this.bubbleT = null;
     this.ctl = new Ctl(this); this.ctl.prime();
     const cam = this.cameras.main; const top = fitCam(this, 316);
     this.add.image(0, 0, 'hubbg').setOrigin(0);
@@ -121,7 +122,6 @@ class HubScene extends Phaser.Scene {
     const gfx = this.add.graphics().setDepth(7);
     gfx.fillStyle(0x8a5a3a).fillRect(18, 202, 132, 5); gfx.fillStyle(0x5b3b2a).fillRect(20, 207, 128, 33);
     gfx.fillStyle(0x3a2418); for (let x = 24; x < 146; x += 14) gfx.fillRect(x, 210, 2, 30);
-    this.add.text(84, 176, "L'Échoppe", { fontFamily: FONT, fontSize: '8px', color: '#ffd76a', stroke: '#0b0a14', strokeThickness: 3 }).setOrigin(0.5).setResolution(3).setDepth(8);
     // sol
     const ground = this.add.rectangle(240, 255, 520, 30).setVisible(false); this.physics.add.existing(ground, true);
     const d = Save.data;
@@ -140,7 +140,11 @@ class HubScene extends Phaser.Scene {
     this.add.image(14, top + 14, 'coin').setScale(1.5).setDepth(40);
     this.coinT = this.add.text(24, top + 8, '', { fontFamily: FONT, fontSize: '10px', color: '#ffd76a', stroke: '#0b0a14', strokeThickness: 3 }).setResolution(3).setDepth(40);
     this.infoT = this.add.text(8, top + 22, '', { fontFamily: FONT, fontSize: '7px', color: '#b9b0e0', stroke: '#0b0a14', strokeThickness: 2 }).setResolution(3).setDepth(40);
-    this.add.text(432, 140, 'Entrée du château', { fontFamily: FONT, fontSize: '8px', color: '#ffe2a8', stroke: '#0b0a14', strokeThickness: 3 }).setOrigin(0.5).setResolution(3).setDepth(40);
+    // coffre devant le château : un bonus aléatoire par partie
+    this.chestX = 340;
+    this.chest = this.add.image(this.chestX, 240, d.hubChest ? 'chestOpen' : 'chest').setOrigin(0.5, 1).setScale(1.3).setDepth(9).setTint(0xffe2a8);
+    if (!d.hubChest) { this.chestGlow = this.add.image(this.chestX, 232, 'glow').setTint(0xffd76a).setAlpha(0.35).setBlendMode('ADD').setDepth(8); this.tweens.add({ targets: this.chestGlow, alpha: 0.15, duration: 700, yoyo: true, repeat: -1 }); }
+    this.fx = this.add.particles(0, 0, 'px', { speed: { min: 30, max: 120 }, lifespan: 500, scale: { start: 1, end: 0 }, gravityY: 200, tint: 0xffd76a, emitting: false }).setDepth(30);
     this.initPlayer(200, 228);
     this.physics.add.collider(this.player, ground);
     this.bubbleT = null;
@@ -179,6 +183,7 @@ class HubScene extends Phaser.Scene {
     const it = this.items.find(i => !i.sold && Math.abs(p.x - i.x) < 12);
     let verb = null, act = null;
     if (it) { verb = 'Acheter'; act = () => this.buy(it); }
+    else if (!d.hubChest && Math.abs(p.x - this.chestX) < 18) { verb = 'Ouvrir'; act = () => this.openHubChest(); }
     else if (p.x > 404) { verb = 'Entrer'; act = () => this.enter(); }
     else if (p.x < 150) { verb = 'Parler'; act = () => this.say(pick(Math.random, LINES.merchant)); }
     if (it) {
@@ -199,6 +204,20 @@ class HubScene extends Phaser.Scene {
     const pend = d.pending.map(k => UPG[k].n).join(', ');
     this.infoT.setText('Morts : ' + d.deaths + (d.best ? ' · Record : étage ' + d.best : '') + (pend ? '\nPour cette partie : ' + pend : ''));
   }
+  openHubChest() {
+    const d = Save.data; if (d.hubChest) return;
+    d.hubChest = true;
+    this.chest.setTexture('chestOpen'); if (this.chestGlow) this.chestGlow.destroy();
+    this.fx.explode(20, this.chestX, 228); Snd.sfx('chest');
+    // bonus provisoire, à définir avec flo
+    const r = Math.random(); let msg;
+    if (r < 0.4) { const n = 10 + Math.floor(Math.random() * 21); d.coins += n; msg = '+' + n + ' pièces'; Snd.sfx('coin'); }
+    else if (r < 0.7) { d.pending.push('coeur'); msg = 'Bonus : ' + UPG.coeur.n + ' (+1 cœur pour cette partie)'; Snd.sfx('upgrade'); }
+    else { const ids = availableUpgrades(d.pending).filter(k => !UPG[k].weapon && k !== 'coeur'); const id = pick(Math.random, ids); d.pending.push(id); msg = 'Bonus : ' + UPG[id].n + ' (' + UPG[id].d.toLowerCase() + ')'; Snd.sfx('upgrade'); }
+    Save.save();
+    const t = this.add.text(this.chestX, 200, msg, { fontFamily: FONT, fontSize: '8px', color: '#ffd76a', backgroundColor: '#0b0a14dd', padding: { x: 4, y: 3 }, align: 'center', wordWrap: { width: 160 } }).setOrigin(0.5, 1).setResolution(3).setDepth(45);
+    this.tweens.add({ targets: t, y: 186, alpha: 0, delay: 2600, duration: 700, onComplete: () => t.destroy() });
+  }
   buy(it) {
     const d = Save.data, u = UPG[it.id], p = this.player;
     if (d.coins >= u.p) {
@@ -213,7 +232,7 @@ class HubScene extends Phaser.Scene {
     d.pending.forEach(u => { if (UPG[u].weapon) weapon = u; else ups.push(u); });
     const mh = 3 + ups.filter(u => u === 'coeur').length;
     d.run = { seed: (Math.random() * 1e9) | 0, floor: 1, hearts: mh, maxHearts: mh, ups, weapon, room: 0, entry: 'start', rooms: {} };
-    d.pending = []; Save.save();
+    d.pending = []; d.hubChest = false; Save.save();
     Snd.sfx('door');
     this.cameras.main.fadeOut(500, 0, 0, 0);
     this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Game'));

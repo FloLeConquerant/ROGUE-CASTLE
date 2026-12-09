@@ -280,10 +280,46 @@ function brick(ctx, ox, oy, R, base, alt, hi, mortar) {
   }
 }
 
+// Chevalier animé : 12x17, jambes en bas, le corps monte et descend
+const KLEGS = {
+  idle: ['..kd..kd....', '..kd..kd....', '.kkk.kkk....'],
+  r0: ['..kd...kd...', '.kd.....kd..', 'kk.......kk.'],
+  r1: ['..kd..kd....', '.kd...kd....', 'kk...kk.....'],
+  r2: ['...kdkd.....', '...kd.kd....', '..kk..kk....'],
+  r3: ['...kd.kd....', '..kd...kd...', '.kk.....kk..'],
+  r4: ['...kd.kd....', '...kd..kd...', '..kk...kk...'],
+  r5: ['....kdkd....', '....kdkd....', '...kkkk.....'],
+  jump: ['..kdkd......', '..kk.kd.....', '......kk....'],
+  fall: ['.kd....kd...', '.kd....kd...', '.k......k...'],
+  land: ['.kd....kd...', 'kd......kd..', 'kk......kk..']
+};
+const PLUME = { a: ['.....rr.....', '....rrr.....'], b: ['....rr......', '...rrr......'], c: ['...rr.......', '..rrr.......'] };
+function knightTop(plume, sword) {
+  const t = SPR.kTop.slice(); t[0] = PLUME[plume][0]; t[1] = PLUME[plume][1];
+  if (sword === 'up') { t[7] = '...kkkkkk.w.'; t[8] = '..kdssgdk.w.'; t[9] = '.kdssggdkkw.'; t[10] = '.kdsgggdkk..'; }
+  if (sword === 'fwd') { t[7] = '...kkkkkk...'; t[8] = '..kdssgdkkww'; t[9] = '.kdssggdkkww'; t[10] = '.kdsgggdk...'; }
+  return t;
+}
+function knightFrame(scene, key, plume, legs, bob, sword) {
+  const t = scene.textures.createCanvas(key, 12, 17), c = t.getContext();
+  drawRows(c, KLEGS[legs], 0, 14, 1);
+  drawRows(c, knightTop(plume, sword), 0, 1 + bob, 1);
+  t.refresh();
+}
+function makeKnight(scene) {
+  knightFrame(scene, 'k_idle', 'a', 'idle', 0);
+  knightFrame(scene, 'k_idle2', 'b', 'idle', 1);
+  const bobs = [0, 1, 0, 0, 1, 0], plumes = ['b', 'c', 'b', 'b', 'c', 'b'], swords = [null, 'up', 'up', null, null, null];
+  for (let i = 0; i < 6; i++) knightFrame(scene, 'k_r' + i, plumes[i], 'r' + i, bobs[i], swords[i]);
+  knightFrame(scene, 'k_jump', 'c', 'jump', 0, 'up');
+  knightFrame(scene, 'k_fall', 'a', 'fall', 0);
+  knightFrame(scene, 'k_land', 'b', 'land', 2);
+  knightFrame(scene, 'k_atk', 'c', 'r0', 1, 'fwd');
+}
+
 function makeAllTextures(scene) {
   // Chevalier
-  const legs = SPR.kLegs;
-  for (const k in legs) texFromRows(scene, 'k_' + k, SPR.kTop.concat(legs[k]));
+  makeKnight(scene);
   texFromRows(scene, 'k_roll', SPR.kRoll);
   ['rat1', 'rat2', 'bat1', 'bat2', 'skel1', 'skel2', 'skelAtk', 'prisoner', 'merchant', 'chest', 'chestOpen', 'coin', 'potion', 'heart', 'heartE', 'gem', 'key', 'crown', 'bourreau', 'geolier']
     .forEach(k => texFromRows(scene, k, SPR[k]));

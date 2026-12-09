@@ -101,7 +101,6 @@ class GameScene extends Phaser.Scene {
     const t = this.room.type;
     Snd.play(t === 'boss' && !rs.h ? (this.fl.bossKind === 'geolier' ? 'mega' : 'boss') : t === 'safe' ? 'safe' : 'floor', run.floor);
     if (run.room === 0 && entry === 'start') this.time.delayedCall(250, () => this.game.events.emit('banner', 'Les Cachots', 'Étage ' + run.floor));
-    if (t === 'safe' && !rs.hu) this.time.delayedCall(300, () => this.game.events.emit('banner', 'Salle de repos', 'La flamme verte rend la vie'));
     cam.fadeIn(160, 0, 0, 0);
     Save.save();
   }
@@ -226,7 +225,6 @@ class GameScene extends Phaser.Scene {
     if (this.breakHp <= 0) {
       this.breaks.getChildren().slice().forEach(s => { this.fx.explode(12, s.x, s.y); s.destroy(); });
       this.rs.b = 1; this.rs.cp = 1; Snd.sfx('break'); this.cameras.main.shake(200, 0.008);
-      this.game.events.emit('banner', 'Salle secrète !', '');
     }
   }
   openChest(c) {
@@ -490,7 +488,7 @@ class GameScene extends Phaser.Scene {
     const p = this.player;
     if (!this.rs.hu && this.info.heal && Math.abs(p.x - this.info.heal.x) < 26) {
       this.rs.hu = 1; const run = this.run; run.hearts = run.maxHearts; this.ps.hearts = run.hearts;
-      Snd.sfx('heal'); this.fx.explode(20, p.x, p.y); this.game.events.emit('banner', 'Tu reprends ton souffle', 'Vie restaurée'); Save.save();
+      Snd.sfx('heal'); this.fx.explode(20, p.x, p.y); Save.save();
     }
     this.npcs.forEach((n, i) => {
       const near = Math.abs(p.x - n.s.x) < 34;

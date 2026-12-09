@@ -13,7 +13,7 @@ function statsFromRun(run) {
 const PlayerMixin = {
   initPlayer(x, y) {
     const p = this.player = this.physics.add.sprite(x, y, 'k_idle').setDepth(20).setScale(CHAR_SCALE);
-    p.body.setSize(8, 13).setOffset(2, 3);
+    p.body.setSize(8, 13).setOffset(2, 4);
     p.setMaxVelocity(400, 420);
     this.ps = Object.assign({ face: 1, inv: 0, rollCd: 0, rolling: 0, atk: 0, atkCd: 0, atkDur: 0.2, coy: 0, buf: 0, drop: 0, lock: 0, comboT: 0, combo: 0, jumps: 0, airRoll: true, jumping: false, anim: 0, wall: 0 }, statsFromRun(Save.data.run));
     this.actT = null; this.actVerb = 'x'; this.setAction(null);
@@ -41,6 +41,7 @@ const PlayerMixin = {
   },
   doJump(v = 370) {
     const st = this.ps; this.player.setVelocityY(-v); st.jumping = true; st.buf = 0; st.coy = 0;
+    this.tweens.add({ targets: this.player, scaleX: { from: CHAR_SCALE * 0.85, to: CHAR_SCALE }, scaleY: { from: CHAR_SCALE * 1.2, to: CHAR_SCALE }, duration: 160 });
     Snd.sfx('jump'); this.dust.explode(5, this.player.x, this.player.body.bottom);
   },
   updatePlayer(dt) {
@@ -90,10 +91,19 @@ const PlayerMixin = {
       if (st.atk <= 0) sl.setVisible(false);
     }
     // animation
+    // atterrissage : petit écrasement et poussière
+    if (onG && st.air > 0.18 && st.rolling <= 0) { st.landT = 0.1; this.dust.explode(6, p.x, b.bottom); this.tweens.add({ targets: p, scaleX: { from: CHAR_SCALE * 1.18, to: CHAR_SCALE }, scaleY: { from: CHAR_SCALE * 0.8, to: CHAR_SCALE }, duration: 140 }); }
+    st.air = onG ? 0 : (st.air || 0) + dt; st.landT = (st.landT || 0) - dt;
     if (st.rolling > 0) p.setTexture('k_roll');
+    else if (st.atk > st.atkDur * 0.35 && !st.down) p.setTexture('k_atk');
     else if (!onG && !st.wall) p.setTexture(b.velocity.y < 0 ? 'k_jump' : 'k_fall');
-    else if (Math.abs(b.velocity.x) > 25 && onG) { st.anim += dt * 11; p.setTexture('k_' + ['run1', 'run2', 'run3', 'run2'][Math.floor(st.anim) % 4]); }
-    else p.setTexture(st.wall ? 'k_fall' : 'k_idle');
+    else if (st.landT > 0) p.setTexture('k_land');
+    else if (Math.abs(b.velocity.x) > 25 && onG) {
+      const prev = Math.floor(st.anim); st.anim += dt * 13; const fr = Math.floor(st.anim) % 6;
+      p.setTexture('k_r' + fr);
+      if (Math.floor(st.anim) !== prev && (fr === 0 || fr === 3)) { this.dust.explode(2, p.x - st.face * 4, b.bottom); }
+    }
+    else { st.idleT = (st.idleT || 0) + dt; p.setTexture(st.wall ? 'k_fall' : (Math.floor(st.idleT * 1.6) % 2 ? 'k_idle2' : 'k_idle')); }
     p.setFlipX(st.face < 0);
     p.setAlpha(st.inv > 0 && st.rolling <= 0 ? (Math.floor(this.time.now / 60) % 2 ? 0.35 : 1) : 1);
     this.pglow.setPosition(p.x, p.y);
