@@ -16,9 +16,21 @@ const PlayerMixin = {
     p.body.setSize(8, 13).setOffset(2, 3);
     p.setMaxVelocity(400, 420);
     this.ps = Object.assign({ face: 1, inv: 0, rollCd: 0, rolling: 0, atk: 0, atkCd: 0, atkDur: 0.2, coy: 0, buf: 0, drop: 0, lock: 0, comboT: 0, combo: 0, jumps: 0, airRoll: true, jumping: false, anim: 0, wall: 0 }, statsFromRun(Save.data.run));
+    this.actT = null; this.actVerb = 'x'; this.setAction(null);
     this.slash = this.add.image(0, 0, 'slash').setDepth(21).setVisible(false).setBlendMode('ADD');
     this.pglow = this.add.image(x, y, 'glow').setTint(0x6ff7d0).setAlpha(0.16).setScale(2.4).setBlendMode('ADD').setDepth(24);
     this.dust = this.add.particles(0, 0, 'px', { speed: { min: 10, max: 40 }, angle: { min: 200, max: 340 }, lifespan: 350, scale: { start: 0.8, end: 0 }, tint: 0x8178b0, emitting: false, gravityY: 60 }).setDepth(22);
+  },
+  setAction(verb) {
+    if (!this.actT) this.actT = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '7px', color: '#ffe2a8', backgroundColor: '#0b0a14cc', padding: { x: 3, y: 2 } }).setOrigin(0.5, 1).setResolution(4).setDepth(45);
+    const touch = document.body.classList.contains('touch');
+    this.actT.setVisible(!!verb && !touch);
+    if (verb && this.player) this.actT.setText((touch ? '' : 'E : ') + verb).setPosition(this.player.x, this.player.y - 13);
+    if (this.actVerb !== verb) {
+      this.actVerb = verb;
+      const b = document.getElementById('actb');
+      if (b) { b.textContent = verb || 'Action'; b.classList.toggle('ready', !!verb); }
+    }
   },
   refreshStats() { Object.assign(this.ps, statsFromRun(Save.data.run)); },
   onGround() { const b = this.player.body; return b.blocked.down || b.touching.down; },

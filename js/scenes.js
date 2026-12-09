@@ -37,6 +37,13 @@ class Menu {
   }
 }
 
+function fitCam(scene, bottom) {
+  const cam = scene.cameras.main, z = Math.max(2, scene.scale.width / 480), vh = 540 / z, H = bottom || 270;
+  cam.setZoom(z).setBounds(0, 0, 480, H).centerOn(240, bottom ? H - vh / 2 : 135);
+  return bottom ? H - vh : 135 - vh / 2;
+}
+function centerWide(scene) { scene.cameras.main.setScroll(-(scene.scale.width - 960) / 2, 0); }
+
 class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
   create() {
@@ -51,8 +58,9 @@ class BootScene extends Phaser.Scene {
 class TitleScene extends Phaser.Scene {
   constructor() { super('Title'); }
   create() {
+    const ab = document.getElementById('actb'); if (ab) { ab.textContent = 'Action'; ab.classList.remove('ready'); }
     this.ctl = new Ctl(this); this.ctl.prime();
-    const cam = this.cameras.main; cam.setZoom(2).setBounds(0, 0, 480, 270);
+    const cam = this.cameras.main; const top = fitCam(this, false);
     this.add.image(0, 0, 'titlebg').setOrigin(0);
     this.cl = this.add.tileSprite(0, 20, 480, 90, 'clouds').setOrigin(0).setAlpha(0.8);
     // fenêtres qui s'allument
@@ -66,7 +74,7 @@ class TitleScene extends Phaser.Scene {
     this.add.text(240, 74, 'Un petit chevalier, un immense château', { fontFamily: FONT, fontSize: '9px', color: '#b9b0e0', stroke: '#0b0a14', strokeThickness: 3 }).setOrigin(0.5).setResolution(3);
     const d = Save.data;
     this.confirmNew = 0; this.confirmReset = 0;
-    this.menu = new Menu(this, 240, 186, [
+    this.menu = new Menu(this, 240, 176, [
       { label: () => 'Continuer — étage ' + (d.run ? d.run.floor : 1), hide: () => !d.run, act: () => this.startRun() },
       { label: () => d.run ? (this.confirmNew ? 'Abandonner la partie ? Confirme' : 'Nouvelle partie') : 'Jouer', act: () => {
         if (d.run && !this.confirmNew) { this.confirmNew = 1; this.time.delayedCall(3000, () => { this.confirmNew = 0; this.menu.refresh(); }); return; }
@@ -78,10 +86,10 @@ class TitleScene extends Phaser.Scene {
         if (!this.confirmReset) { this.confirmReset = 1; this.time.delayedCall(3000, () => { this.confirmReset = 0; this.menu.refresh(); }); return; }
         Save.reset(); this.scene.restart();
       } }
-    ], { gap: 15, size: 11 });
+    ], { gap: 14, size: 11 });
     const touch = document.body.classList.contains('touch');
-    this.add.text(240, 260, touch ? 'Touchez un choix pour commencer' : 'Flèches : bouger · ↑ : sauter · X : épée · C : roulade · Échap : carte', { fontFamily: FONT, fontSize: '7px', color: '#8f86b8' }).setOrigin(0.5).setResolution(3);
-    if (d.coins || d.deaths) this.add.text(8, 8, d.coins + ' pièces · ' + d.deaths + ' morts' + (d.wins ? ' · ' + d.wins + ' victoire' + (d.wins > 1 ? 's' : '') : ''), { fontFamily: FONT, fontSize: '7px', color: '#8f86b8' }).setResolution(3);
+    this.add.text(240, Math.min(260, 270 - top - 8), touch ? 'Touchez un choix pour commencer' : 'Flèches : bouger · ↑ : sauter · X : épée · C : roulade · E : action · Échap : carte', { fontFamily: FONT, fontSize: '7px', color: '#8f86b8' }).setOrigin(0.5).setResolution(3);
+    if (d.coins || d.deaths) this.add.text(8, top + 6, d.coins + ' pièces · ' + d.deaths + ' morts' + (d.wins ? ' · ' + d.wins + ' victoire' + (d.wins > 1 ? 's' : '') : ''), { fontFamily: FONT, fontSize: '7px', color: '#8f86b8' }).setResolution(3);
     Snd.play('title');
     cam.fadeIn(500, 0, 0, 0);
   }
@@ -96,8 +104,9 @@ class HubScene extends Phaser.Scene {
   constructor() { super('Hub'); }
   create() {
     this.ctl = new Ctl(this); this.ctl.prime();
-    const cam = this.cameras.main; cam.setZoom(2).setBounds(0, 0, 480, 270);
+    const cam = this.cameras.main; const top = fitCam(this, 316);
     this.add.image(0, 0, 'hubbg').setOrigin(0);
+    this.add.rectangle(240, 293, 480, 46, 0x120e20);
     this.add.tileSprite(0, 20, 480, 90, 'clouds').setOrigin(0).setAlpha(0.6);
     // lumières
     [[132, 180, 0xffb347, 0.6, 1.4], [432, 200, 0xffb347, 0.5, 3], [392, 190, 0x3ee0b0, 0.4, 1.2], [474, 190, 0x3ee0b0, 0.4, 1.2]].forEach(([x, y, c, a, s]) => {
@@ -128,10 +137,10 @@ class HubScene extends Phaser.Scene {
     });
     this.tip = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '8px', color: '#efeaff', backgroundColor: '#0b0a14dd', padding: { x: 4, y: 3 }, align: 'center', wordWrap: { width: 160 } }).setOrigin(0.5, 1).setResolution(3).setDepth(40).setVisible(false);
     // panneau d'infos
-    this.add.image(14, 14, 'coin').setScale(1.5).setDepth(40);
-    this.coinT = this.add.text(24, 8, '', { fontFamily: FONT, fontSize: '10px', color: '#ffd76a', stroke: '#0b0a14', strokeThickness: 3 }).setResolution(3).setDepth(40);
-    this.infoT = this.add.text(8, 22, '', { fontFamily: FONT, fontSize: '7px', color: '#b9b0e0', stroke: '#0b0a14', strokeThickness: 2 }).setResolution(3).setDepth(40);
-    this.add.text(432, 140, 'Entrer →', { fontFamily: FONT, fontSize: '8px', color: '#ffe2a8', stroke: '#0b0a14', strokeThickness: 3 }).setOrigin(0.5).setResolution(3).setDepth(40);
+    this.add.image(14, top + 14, 'coin').setScale(1.5).setDepth(40);
+    this.coinT = this.add.text(24, top + 8, '', { fontFamily: FONT, fontSize: '10px', color: '#ffd76a', stroke: '#0b0a14', strokeThickness: 3 }).setResolution(3).setDepth(40);
+    this.infoT = this.add.text(8, top + 22, '', { fontFamily: FONT, fontSize: '7px', color: '#b9b0e0', stroke: '#0b0a14', strokeThickness: 2 }).setResolution(3).setDepth(40);
+    this.add.text(432, 140, 'Entrée du château', { fontFamily: FONT, fontSize: '8px', color: '#ffe2a8', stroke: '#0b0a14', strokeThickness: 3 }).setOrigin(0.5).setResolution(3).setDepth(40);
     this.initPlayer(200, 228);
     this.physics.add.collider(this.player, ground);
     this.bubbleT = null;
@@ -140,7 +149,7 @@ class HubScene extends Phaser.Scene {
     Snd.play('hub');
     if (!d.intro) {
       d.intro = true; Save.save();
-      const box = this.add.text(240, 70, "On raconte tant de légendes sur ce château…\nLe lieu le plus mystique et le plus étrange du monde.\nToi, petit chevalier, tu veux le voir de tes propres yeux.", { fontFamily: FONT, fontSize: '9px', color: '#efeaff', backgroundColor: '#0b0a14cc', padding: { x: 8, y: 6 }, align: 'center', lineSpacing: 3 }).setOrigin(0.5).setResolution(3).setDepth(50);
+      const box = this.add.text(240, Math.max(70, top + 50), "On raconte tant de légendes sur ce château…\nLe lieu le plus mystique et le plus étrange du monde.\nToi, petit chevalier, tu veux le voir de tes propres yeux.", { fontFamily: FONT, fontSize: '9px', color: '#efeaff', backgroundColor: '#0b0a14cc', padding: { x: 8, y: 6 }, align: 'center', lineSpacing: 3 }).setOrigin(0.5).setResolution(3).setDepth(50);
       this.time.delayedCall(7000, () => this.tweens.add({ targets: box, alpha: 0, duration: 800, onComplete: () => box.destroy() }));
     }
     cam.fadeIn(500, 0, 0, 0);
@@ -168,27 +177,35 @@ class HubScene extends Phaser.Scene {
     if (this.ctl.pressed('pause')) { this.scene.pause(); this.scene.launch('Pause', { hub: true }); return; }
     // achat
     const it = this.items.find(i => !i.sold && Math.abs(p.x - i.x) < 12);
+    let verb = null, act = null;
+    if (it) { verb = 'Acheter'; act = () => this.buy(it); }
+    else if (p.x > 404) { verb = 'Entrer'; act = () => this.enter(); }
+    else if (p.x < 150) { verb = 'Parler'; act = () => this.say(pick(Math.random, LINES.merchant)); }
     if (it) {
       const u = UPG[it.id];
       if (this.bubbleT) { this.bubbleT.destroy(); this.bubbleT = null; }
-      if (!(this.tipHold > 0)) this.tip.setText(u.n + '\n' + u.d + '\n' + u.p + ' pièces · ' + (document.body.classList.contains('touch') ? 'Épée' : 'X') + ' : acheter').setPosition(Math.max(84, it.x), 186).setVisible(true);
-      if (this.ctl.pressed('attack')) {
-        if (d.coins >= u.p) {
-          d.coins -= u.p; d.pending.push(it.id); it.sold = true; Save.save();
-          Snd.sfx('buy'); this.tweens.add({ targets: it.s, y: p.y, x: p.x, alpha: 0, duration: 350 }); it.pt.destroy();
-          this.say(pick(Math.random, LINES.buy));
-        } else { Snd.sfx('deny'); this.tip.setText(pick(Math.random, LINES.broke)); this.tipHold = 1.5; }
-      }
+      if (!(this.tipHold > 0)) this.tip.setText(u.n + '\n' + u.d + '\n' + u.p + ' pièces').setPosition(Math.max(84, it.x), 186).setVisible(true);
+      if (this.ctl.pressed('attack')) this.buy(it);
     } else this.tip.setVisible(false);
+    if (act && this.ctl.pressed('act')) act();
     this.tipHold = (this.tipHold || 0) - dt;
     this.updatePlayer(dt);
+    this.setAction(this.entering ? null : verb);
     if (p.x < 8) p.x = 8;
-    if (p.x > 440) { this.enter(); }
+    if (p.x > 468) p.x = 468;
     if (this.sayT > 0) { this.sayT -= dt; if (this.sayT <= 0 && this.bubbleT) { this.bubbleT.destroy(); this.bubbleT = null; } }
     if (p.x < 170) { this.nearT -= dt; if (this.nearT <= 0 && !this.bubbleT) { this.say(pick(Math.random, LINES.merchant)); this.nearT = 9; } }
     this.coinT.setText(d.coins + '');
     const pend = d.pending.map(k => UPG[k].n).join(', ');
     this.infoT.setText('Morts : ' + d.deaths + (d.best ? ' · Record : étage ' + d.best : '') + (pend ? '\nPour cette partie : ' + pend : ''));
+  }
+  buy(it) {
+    const d = Save.data, u = UPG[it.id], p = this.player;
+    if (d.coins >= u.p) {
+      d.coins -= u.p; d.pending.push(it.id); it.sold = true; Save.save();
+      Snd.sfx('buy'); this.tweens.add({ targets: it.s, y: p.y, x: p.x, alpha: 0, duration: 350 }); it.pt.destroy();
+      this.tip.setVisible(false); this.say(pick(Math.random, LINES.buy));
+    } else { Snd.sfx('deny'); this.tip.setText(pick(Math.random, LINES.broke)); this.tipHold = 1.5; }
   }
   enter() {
     if (this.entering) return; this.entering = true;
@@ -207,16 +224,17 @@ Object.assign(HubScene.prototype, PlayerMixin);
 class UIScene extends Phaser.Scene {
   constructor() { super('UI'); }
   create() {
-    this.add.image(0, 0, 'vignette').setOrigin(0).setScale(2).setAlpha(0.9);
+    const W = this.scale.width; this.W = W;
+    this.add.image(0, 0, 'vignette').setOrigin(0).setDisplaySize(W, 540).setAlpha(0.9);
     this.hearts = [];
     this.add.image(30, 70, 'coin').setScale(3);
     this.coinT = this.add.text(46, 58, '', { fontFamily: FONT, fontSize: '20px', color: '#ffd76a', stroke: '#0b0a14', strokeThickness: 4 });
     this.floorT = this.add.text(20, 88, '', { fontFamily: FONT, fontSize: '14px', color: '#b9b0e0', stroke: '#0b0a14', strokeThickness: 3 });
     this.mapG = this.add.graphics();
     this.bossG = this.add.graphics();
-    this.bossT = this.add.text(480, 478, '', { fontFamily: FONT, fontSize: '18px', color: '#ffdddd', stroke: '#0b0a14', strokeThickness: 4 }).setOrigin(0.5, 1);
-    this.banT = this.add.text(480, 150, '', { fontFamily: FONT, fontSize: '36px', color: '#efeaff', stroke: '#0b0a14', strokeThickness: 6, align: 'center' }).setOrigin(0.5).setAlpha(0);
-    this.banS = this.add.text(480, 190, '', { fontFamily: FONT, fontSize: '18px', color: '#6ff7d0', stroke: '#0b0a14', strokeThickness: 4, align: 'center' }).setOrigin(0.5).setAlpha(0);
+    this.bossT = this.add.text(W / 2, 478, '', { fontFamily: FONT, fontSize: '18px', color: '#ffdddd', stroke: '#0b0a14', strokeThickness: 4 }).setOrigin(0.5, 1);
+    this.banT = this.add.text(W / 2, 120, '', { fontFamily: FONT, fontSize: '36px', color: '#efeaff', stroke: '#0b0a14', strokeThickness: 6, align: 'center' }).setOrigin(0.5).setAlpha(0);
+    this.banS = this.add.text(W / 2, 160, '', { fontFamily: FONT, fontSize: '18px', color: '#6ff7d0', stroke: '#0b0a14', strokeThickness: 4, align: 'center' }).setOrigin(0.5).setAlpha(0);
     this.banT.setShadow(0, 0, '#3ee0b0', 12, true, true);
     const onBanner = (a, b) => this.banner(a, b);
     this.game.events.on('banner', onBanner);
@@ -225,9 +243,9 @@ class UIScene extends Phaser.Scene {
   }
   banner(a, b) {
     this.tweens.killTweensOf([this.banT, this.banS]);
-    this.banT.setText(a).setAlpha(0).setY(160); this.banS.setText(b || '').setAlpha(0);
+    this.banT.setText(a).setAlpha(0).setY(130); this.banS.setText(b || '').setAlpha(0);
     this.tweens.add({ targets: [this.banT, this.banS], alpha: 1, duration: 300 });
-    this.tweens.add({ targets: this.banT, y: 150, duration: 300 });
+    this.tweens.add({ targets: this.banT, y: 120, duration: 300 });
     this.tweens.add({ targets: [this.banT, this.banS], alpha: 0, delay: 2300, duration: 600 });
   }
   update() {
@@ -241,13 +259,14 @@ class UIScene extends Phaser.Scene {
     this.coinT.setText(Save.data.coins + '');
     this.floorT.setText('Les Cachots · étage ' + run.floor);
     const key = run.floor + ':' + run.room + ':' + Object.keys(run.rooms).length;
-    if (key !== this.key) { this.key = key; drawMap(this.mapG, run, 960 - 92, 64, 18, 12, 6, 76, 50); }
+    if (key !== this.key) { this.key = key; drawMap(this.mapG, run, this.W - 92, 64, 18, 12, 6, 76, 50); }
     const b = this.registry.get('boss');
     this.bossG.clear(); this.bossT.setText('');
     if (b) {
-      this.bossG.fillStyle(0x0b0a14, 0.85).fillRect(230, 484, 500, 18);
-      this.bossG.fillStyle(0x5a1020).fillRect(234, 488, 492, 10);
-      this.bossG.fillStyle(0xff3b3b).fillRect(234, 488, 492 * Math.max(0, b.hp / b.max), 10);
+      const bx = this.W / 2 - 250;
+      this.bossG.fillStyle(0x0b0a14, 0.85).fillRect(bx, 484, 500, 18);
+      this.bossG.fillStyle(0x5a1020).fillRect(bx + 4, 488, 492, 10);
+      this.bossG.fillStyle(0xff3b3b).fillRect(bx + 4, 488, 492 * Math.max(0, b.hp / b.max), 10);
       this.bossT.setText(b.name);
     }
   }
@@ -289,8 +308,8 @@ class PauseScene extends Phaser.Scene {
   init(data) { this.hub = data && data.hub; }
   create() {
     this.ctl = new Ctl(this); this.ctl.prime();
-    this.add.rectangle(480, 270, 960, 540, 0x07060f, 0.85);
-    this.add.text(480, 40, 'Pause', { fontFamily: FONT, fontSize: '32px', color: '#efeaff' }).setOrigin(0.5);
+    centerWide(this); this.add.rectangle(480, 270, 3000, 540, 0x07060f, 0.85);
+    if (!document.body.classList.contains('touch')) this.add.text(480, 40, 'Pause', { fontFamily: FONT, fontSize: '32px', color: '#efeaff' }).setOrigin(0.5);
     const run = Save.data.run;
     if (run && !this.hub) {
       const g = this.add.graphics(); drawMap(g, run, 330, 230, 34, 22, 10, 270, 150);
@@ -318,9 +337,10 @@ class DeathScene extends Phaser.Scene {
   constructor() { super('Death'); }
   init(d) { this.info = d; }
   create() {
+    const ab = document.getElementById('actb'); if (ab) { ab.textContent = 'Action'; ab.classList.remove('ready'); }
     this.ctl = new Ctl(this); this.ctl.prime();
     const d = Save.data;
-    this.add.rectangle(480, 270, 960, 540, 0x07060f);
+    centerWide(this); this.add.rectangle(480, 270, 3000, 540, 0x07060f);
     const t = this.add.text(480, 170, 'Tu es tombé', { fontFamily: FONT, fontSize: '48px', color: '#ff5a6e', stroke: '#0b0a14', strokeThickness: 6 }).setOrigin(0.5).setAlpha(0);
     this.add.text(480, 240, 'Étage ' + this.info.floor + ', vaincu par ' + this.info.by + '.', { fontFamily: FONT, fontSize: '20px', color: '#cfc8f0' }).setOrigin(0.5);
     this.add.text(480, 280, 'Tes pièces sont sauves : ' + d.coins + '. Les améliorations de cette partie sont perdues.', { fontFamily: FONT, fontSize: '16px', color: '#ffd76a', wordWrap: { width: 800 }, align: 'center' }).setOrigin(0.5);
@@ -338,9 +358,11 @@ class DeathScene extends Phaser.Scene {
 class VictoryScene extends Phaser.Scene {
   constructor() { super('Victory'); }
   create() {
+    const ab = document.getElementById('actb'); if (ab) { ab.textContent = 'Action'; ab.classList.remove('ready'); }
     this.ctl = new Ctl(this); this.ctl.prime();
-    this.add.image(480, 270, 'titlebg').setScale(2).setAlpha(0.5);
-    this.add.rectangle(480, 270, 960, 540, 0x07060f, 0.55);
+    centerWide(this);
+    this.add.image(480, 270, 'titlebg').setScale(Math.max(2, this.scale.width / 480)).setAlpha(0.5);
+    this.add.rectangle(480, 270, 3000, 540, 0x07060f, 0.55);
     const t = this.add.text(480, 140, 'Le Geôlier est vaincu !', { fontFamily: FONT, fontSize: '44px', color: '#efeaff', stroke: '#0b0a14', strokeThickness: 6 }).setOrigin(0.5);
     t.setShadow(0, 0, '#3ee0b0', 14, true, true);
     this.add.text(480, 240, 'Palier 2 débloqué : tes prochaines parties iront jusqu\'à l\'étage 20.\nLes Cuisines et Caves arrivent dans une prochaine version du prototype.', { fontFamily: FONT, fontSize: '18px', color: '#cfc8f0', align: 'center', lineSpacing: 6 }).setOrigin(0.5);
@@ -371,8 +393,19 @@ class VictoryScene extends Phaser.Scene {
   const persist = () => { if (Save.data) Save.save(); };
   window.addEventListener('pagehide', persist);
   document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
+  const gw = () => Math.round(Phaser.Math.Clamp(540 * window.innerWidth / Math.max(1, window.innerHeight), 720, 1300) / 2) * 2;
+  let rt = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(rt);
+    rt = setTimeout(() => {
+      const g = window.ROQUE, w = gw(); if (!g || w === g.scale.width) return;
+      g.scale.setGameSize(w, 540);
+      ['Title', 'Hub', 'Game', 'Death', 'Victory'].forEach(k => { const sc = g.scene.getScene(k); if (sc && sc.sys.isActive()) sc.scene.restart(); });
+      const ui = g.scene.getScene('UI'); if (ui && ui.sys.isActive()) ui.scene.restart();
+    }, 250);
+  });
   window.ROQUE = new Phaser.Game({
-    type: Phaser.AUTO, parent: 'game', width: 960, height: 540, backgroundColor: '#07060f',
+    type: Phaser.AUTO, parent: 'game', width: gw(), height: 540, backgroundColor: '#07060f',
     pixelArt: true, roundPixels: true,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     physics: { default: 'arcade', arcade: { gravity: { y: 900 }, tileBias: 20, debug: false } },

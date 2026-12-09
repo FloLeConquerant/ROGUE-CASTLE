@@ -1,6 +1,6 @@
 // Roque Castel — sauvegarde, données, génération des étages, commandes
 'use strict';
-const TS = 16, RH = 17, FX = 240, FY = 135, FONT = '"Pixelify Sans", monospace';
+const TS = 16, RH = 17, GAME_ZOOM = 3, FONT = '"Pixelify Sans", monospace';
 
 // ---------- Sauvegarde navigateur ----------
 const SAVE_KEY = 'roque-castel-save-v1';
@@ -185,12 +185,12 @@ function buildRoom(fl, room) {
 }
 
 // ---------- Commandes : clavier, manette, tactile ----------
-const Touch = { left: 0, right: 0, up: 0, down: 0, jump: 0, attack: 0, roll: 0, pause: 0 };
+const Touch = { left: 0, right: 0, up: 0, down: 0, jump: 0, attack: 0, roll: 0, pause: 0, act: 0 };
 class Ctl {
   constructor(scene) {
     this.s = scene; this.prev = {}; this.cur = {};
     const K = Phaser.Input.Keyboard.KeyCodes;
-    this.k = scene.input.keyboard.addKeys({ left: K.LEFT, right: K.RIGHT, up: K.UP, down: K.DOWN, x: K.X, j: K.J, c: K.C, k: K.K, space: K.SPACE, esc: K.ESC, p: K.P, enter: K.ENTER, shift: K.SHIFT }, false);
+    this.k = scene.input.keyboard.addKeys({ left: K.LEFT, right: K.RIGHT, up: K.UP, down: K.DOWN, x: K.X, j: K.J, c: K.C, k: K.K, space: K.SPACE, esc: K.ESC, p: K.P, enter: K.ENTER, shift: K.SHIFT, e: K.E }, false);
   }
   update() {
     const k = this.k, gp = this.s.input.gamepad, pad = gp && gp.total ? gp.pad1 : null;
@@ -202,7 +202,8 @@ class Ctl {
       right: k.right.isDown || ax > 0.4 || bt(15) || !!Touch.right,
       up: k.up.isDown || ay < -0.6 || bt(12) || !!Touch.up,
       down: k.down.isDown || ay > 0.5 || bt(13) || !!Touch.down,
-      attack: k.x.isDown || k.j.isDown || bt(2) || bt(3) || !!Touch.attack,
+      attack: k.x.isDown || k.j.isDown || bt(2) || !!Touch.attack,
+      act: k.e.isDown || k.enter.isDown || bt(3) || !!Touch.act,
       roll: k.c.isDown || k.k.isDown || k.shift.isDown || bt(1) || bt(5) || bt(7) || !!Touch.roll,
       pause: k.esc.isDown || k.p.isDown || bt(9) || !!Touch.pause
     };

@@ -16,9 +16,10 @@ class GameScene extends Phaser.Scene {
     this.dead = false; this.leaving = false; this.boss = null;
     this.registry.set('boss', null);
     const cam = this.cameras.main;
-    cam.setZoom(2).setBounds(0, 0, W, H).setBackgroundColor('#07060f');
-    // décor du fond
-    this.bg = this.add.tileSprite(FX, FY, 480, 272, 'bgwall').setOrigin(0).setScrollFactor(0).setDepth(0);
+    const Z = GAME_ZOOM, cw = this.scale.width, ch = this.scale.height;
+    cam.setZoom(Z).setBounds(-48, 0, W + 96, H + 50).setBackgroundColor('#07060f').setRoundPixels(true);
+    // décor du fond (fixe à l'écran, défile en parallaxe)
+    this.bg = this.add.tileSprite(cw / 2 * (1 - 1 / Z), ch / 2 * (1 - 1 / Z), cw / Z + 2, ch / Z + 2, 'bgwall').setOrigin(0).setScrollFactor(0).setDepth(0);
     info.decor.forEach(d => {
       if (d.k === 'window') { this.add.image(d.x, d.y, 'window').setDepth(2).setAlpha(0.85); this.add.image(d.x, d.y + 6, 'glow').setTint(0x3ee0b0).setAlpha(0.18).setScale(1.6).setBlendMode('ADD').setDepth(3); }
       else if (d.k === 'chain') this.add.image(d.x, d.y, 'chain').setOrigin(0.5, 0).setDisplaySize(4, d.len).setDepth(3).setAlpha(0.8);
@@ -50,6 +51,8 @@ class GameScene extends Phaser.Scene {
     const spawn = { L: [26, 228], R: [W - 26, 228], U: [cx * TS, 22], D: [(cx - 4) * TS + 8, 228] }[entry] || [48, 228];
     this.initPlayer(spawn[0], spawn[1]);
     if (entry === 'D') this.player.setVelocityY(-120);
+    cam.startFollow(this.player, true, 0.14, 0.14, 0, 0);
+    cam.centerOn(this.player.x, this.player.y);
     this.ps.face = entry === 'R' ? -1 : 1;
     this.ps.hearts = run.hearts;
     // murs fissurés
@@ -473,7 +476,6 @@ class GameScene extends Phaser.Scene {
     else if (p.y < -4 && ex.U !== undefined) this.go('U');
     else if (p.y > this.H + 4 && ex.D !== undefined) this.go('D');
     else if (p.y > this.H + 40) { p.setPosition(48, 200); p.setVelocity(0, 0); }
-    if (this.stairs && Math.abs(p.x - this.stairs.x) < 12 && Math.abs(p.y - (15 * TS - 10)) < 14) this.nextFloor();
   }
   go(d) {
     this.leaving = true;
@@ -491,14 +493,26 @@ class GameScene extends Phaser.Scene {
     }
     this.npcs.forEach((n, i) => {
       const near = Math.abs(p.x - n.s.x) < 34;
-      if (near && !n.near) {
-        n.line = (n.line + 7 + i) % LINES.prisoner.length;
-        if (n.bubble) n.bubble.destroy();
-        n.bubble = bubble(this, n.s.x, n.s.y - 26, LINES.prisoner[n.line]); Snd.sfx('talk');
-      }
+      if (near && !n.near) this.talk(n, i);
       if (!near && n.near && n.bubble) { const bb = n.bubble; n.bubble = null; this.tweens.add({ targets: bb, alpha: 0, duration: 300, onComplete: () => bb.destroy() }); }
       n.near = near;
     });
+  }
+  talk(n, i) {
+    n.line = (n.line + 7 + i) % LINES.prisoner.length;
+    if (n.bubble) n.bubble.destroy();
+    n.bubble = bubble(this, n.s.x, n.s.y - 26, LINES.prisoner[n.line]); Snd.sfx('talk');
+  }
+  updateAction() {
+    const p = this.player;
+    let verb = null, act = null;
+    if (!this.dead && !this.leaving) {
+      if (this.stairs && Math.abs(p.x - this.stairs.x) < 16 && p.y > 15 * TS - 40) { verb = 'Monter'; act = () => this.nextFloor(); }
+      if (!verb && this.npcs) this.npcs.forEach((n, i) => { if (!verb && Math.abs(p.x - n.s.x) < 30) { verb = 'Parler'; act = () => this.talk(n, i); } });
+      if (!verb) this.chests.forEach(c => { if (!verb && !c.open && Math.abs(p.x - c.s.x) < 18 && Math.abs(p.y - c.s.y) < 24) { verb = 'Ouvrir'; act = () => this.openChest(c); } });
+    }
+    this.setAction(verb);
+    if (act && this.ctl.pressed('act')) act();
   }
   update(time, delta) {
     const dt = Math.min(delta, 50) / 1000;
@@ -509,8 +523,10 @@ class GameScene extends Phaser.Scene {
     this.updatePickups();
     this.updateHazards();
     this.updateNpcs();
+    this.updateAction();
     this.checkExits();
-    this.bg.tilePositionX = this.cameras.main.worldView.x * 0.5;
+    const wv = this.cameras.main.worldView;
+    this.bg.tilePositionX = wv.x * 0.5; this.bg.tilePositionY = wv.y * 0.5;
   }
 }
 Object.assign(GameScene.prototype, PlayerMixin);
