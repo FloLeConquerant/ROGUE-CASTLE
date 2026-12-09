@@ -218,6 +218,23 @@ Object.assign(HubScene.prototype, PlayerMixin);
 
 class UIScene extends Phaser.Scene {
   constructor() { super('UI'); }
+  toggleBigMap() {
+    const game = this.scene.get('Game'), run = Save.data.run;
+    if (this.big) {
+      this.big.forEach(o => o.destroy()); this.big = null; Snd.sfx('select'); document.body.classList.remove('nopause');
+      if (this.scene.isPaused('Game')) this.scene.resume('Game');
+      return;
+    }
+    if (!run || !game || !this.scene.isActive('Game') || game.dead || game.leaving) return;
+    this.scene.pause('Game'); Snd.sfx('select'); document.body.classList.add('nopause');
+    const W = this.W, hw = Math.min(W / 2 - 40, 420), bg = this.add.rectangle(W / 2, 270, W, 540, 0x07060f, 0.82).setInteractive();
+    const g = this.add.graphics(); drawMap(g, run, W / 2, 262, 46, 30, 14, hw, 200);
+    const t = this.add.text(W / 2, 30, themeOf(run.floor).name + ' · étage ' + run.floor, { fontFamily: TFONT, fontSize: '24px', fontStyle: '700', color: '#e8d8a8', stroke: '#0b0a14', strokeThickness: 4 }).setOrigin(0.5);
+    const l = this.add.text(W / 2, 486, '■ toi   ● repos   ● boss   ■ coffre   bourse : marchand', { fontFamily: FONT, fontSize: '14px', color: '#b9b0e0' }).setOrigin(0.5);
+    const c = this.add.text(W / 2, 512, 'Touche l\'écran pour fermer', { fontFamily: FONT, fontSize: '13px', color: '#8f86b8' }).setOrigin(0.5);
+    bg.on('pointerdown', () => this.toggleBigMap());
+    this.big = [bg, g, t, l, c];
+  }
   create() {
     const W = this.scale.width; this.W = W;
     this.add.image(0, 0, 'vignette').setOrigin(0).setDisplaySize(W, 540).setAlpha(0.9);
@@ -229,6 +246,9 @@ class UIScene extends Phaser.Scene {
     this.soulT = this.add.text(136, 62, '', { fontFamily: FONT, fontSize: '24px', color: '#9ff7e0', stroke: '#0b0a14', strokeThickness: 5 });
     this.floorT = this.add.text(18, 96, '', { fontFamily: FONT, fontSize: '15px', color: '#b9b0e0', stroke: '#0b0a14', strokeThickness: 4 });
     this.mapG = this.add.graphics();
+    // toucher la carte (ou M) l'affiche en grand
+    this.add.zone(W - 92, 64, 156, 104).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.toggleBigMap());
+    this.input.keyboard.on('keydown-M', () => this.toggleBigMap()); this.input.keyboard.on('keydown-ESC', () => { if (this.big) this.toggleBigMap(); });
     this.bossG = this.add.graphics();
     this.bossT = this.add.text(W / 2, 478, '', { fontFamily: FONT, fontSize: '18px', color: '#ffdddd', stroke: '#0b0a14', strokeThickness: 4 }).setOrigin(0.5, 1);
     this.banT = this.add.text(W / 2, 120, '', { fontFamily: TFONT, fontSize: '34px', fontStyle: '700', color: '#efeaff', stroke: '#0b0a14', strokeThickness: 5, align: 'center' }).setOrigin(0.5).setAlpha(0);
@@ -542,36 +562,41 @@ class RouletteScene extends Phaser.Scene {
 }
 
 // Carte : se révèle salle par salle
+// Carte de l'étage : toutes les salles connues restent visibles (la carte se resserre pour tout montrer)
 function drawMap(g, run, cx, cy, cw, ch, gap, halfW, halfH) {
   g.clear();
   const fl = genFloor(run.seed, run.floor), cur = fl.rooms[run.room];
-  g.fillStyle(0x0b0a14, 0.7).fillRect(cx - halfW, cy - halfH, halfW * 2, halfH * 2);
+  g.fillStyle(0x0b0a14, 0.75).fillRect(cx - halfW, cy - halfH, halfW * 2, halfH * 2);
   g.lineStyle(2, 0x51497a, 0.9).strokeRect(cx - halfW, cy - halfH, halfW * 2, halfH * 2);
-  const pos = r => [cx + (r.gx - cur.gx) * (cw + gap), cy + (r.gy - cur.gy) * (ch + gap)];
-  const inside = (x, y) => x > cx - halfW + cw / 2 && x < cx + halfW - cw / 2 && y > cy - halfH + ch / 2 && y < cy + halfH - ch / 2;
   const seen = r => run.rooms[r.id] && run.rooms[r.id].v;
   const revealed = r => !r.hidden || !!run.rooms[r.id];
-  const known = new Set();
-  fl.rooms.forEach(r => { if (seen(r)) { known.add(r.id); Object.values(r.ex).forEach(n => { if (revealed(fl.rooms[n])) known.add(n); }); } });
+  const known = new Set([cur.id]);
+  fl.rooms.forEach(r => { if (seen(r) || r.id === cur.id) { known.add(r.id); Object.values(r.ex).forEach(n => { if (revealed(fl.rooms[n])) known.add(n); }); } });
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  known.forEach(id => { const r = fl.rooms[id]; x0 = Math.min(x0, r.gx); x1 = Math.max(x1, r.gx); y0 = Math.min(y0, r.gy); y1 = Math.max(y1, r.gy); });
+  const pad = 6, k = Math.min(1, (halfW * 2 - pad * 2) / ((x1 - x0) * (cw + gap) + cw), (halfH * 2 - pad * 2) / ((y1 - y0) * (ch + gap) + ch));
+  cw *= k; ch *= k; gap *= k;
+  const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+  const pos = r => [cx + (r.gx - mx) * (cw + gap), cy + (r.gy - my) * (ch + gap)];
+  const lw = Math.max(1, 2 * k);
   fl.rooms.forEach(r => {
-    if (!seen(r)) return;
+    if (!seen(r) && r.id !== cur.id) return;
     const [x, y] = pos(r);
-    for (const d in r.ex) {
-      const n = fl.rooms[r.ex[d]], [nx, ny] = pos(n);
-      if (!revealed(n)) continue;
-      if (inside(x, y) && inside(nx, ny)) g.lineStyle(2, 0x51497a).lineBetween(x, y, nx, ny);
-    }
+    for (const d in r.ex) { const n = fl.rooms[r.ex[d]]; if (!revealed(n) || !known.has(n.id)) continue; const [nx, ny] = pos(n); g.lineStyle(lw, 0x51497a).lineBetween(x, y, nx, ny); }
   });
+  const u = Math.min(cw, ch);
   fl.rooms.forEach(r => {
     if (!known.has(r.id)) return;
-    const [x, y] = pos(r); if (!inside(x, y)) return;
-    if (seen(r)) {
+    const [x, y] = pos(r);
+    if (seen(r) || r.id === cur.id) {
       g.fillStyle(r.id === cur.id ? 0x6ff7d0 : 0x3a3358).fillRect(x - cw / 2, y - ch / 2, cw, ch);
       g.lineStyle(1, 0x8178b0).strokeRect(x - cw / 2, y - ch / 2, cw, ch);
-      if (r.type === 'safe') g.fillStyle(0xffb347).fillCircle(x, y, Math.min(cw, ch) / 4);
-      if (r.type === 'boss') g.fillStyle(0xff3b3b).fillCircle(x, y, Math.min(cw, ch) / 3);
-      if (r.type === 'chest' || (r.type === 'secret' && r.skill)) g.fillStyle(0xffd76a).fillRect(x - 2, y - 2, 4, 4);
+      if (r.type === 'safe') g.fillStyle(0xffb347).fillCircle(x, y, u / 4);
+      if (r.type === 'boss') g.fillStyle(0xff3b3b).fillCircle(x, y, u / 3);
+      if (r.type === 'chest' || (r.type === 'secret' && r.skill)) g.fillStyle(0xffd76a).fillRect(x - u / 6, y - u / 6, u / 3, u / 3);
       if (r.type === 'secret') g.lineStyle(1, 0xc98fff).strokeRect(x - cw / 2, y - ch / 2, cw, ch);
+      // le marchand : une petite bourse dorée
+      if (r.type === 'start') { const s = u / 3.2; g.fillStyle(0x0b0a14).fillCircle(x, y + s * 0.25, s * 1.15); g.fillStyle(0xd4a640).fillCircle(x, y + s * 0.25, s); g.fillTriangle(x - s * 0.6, y - s * 0.9, x + s * 0.6, y - s * 0.9, x, y - s * 0.3); g.fillStyle(0xffe08a).fillRect(x - s * 0.15, y, s * 0.3, s * 0.5); }
     } else { g.fillStyle(0x16121f).fillRect(x - cw / 2, y - ch / 2, cw, ch); g.lineStyle(1, 0x51497a, 0.8).strokeRect(x - cw / 2, y - ch / 2, cw, ch); }
   });
 }

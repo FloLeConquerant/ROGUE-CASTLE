@@ -24,6 +24,8 @@ class GameScene extends Phaser.Scene {
     const cam = this.cameras.main;
     // caméra fixe : toute la salle tient à l'écran
     const cw = this.scale.width, ch = this.scale.height, Z = Math.min(ch / H, cw / W);
+    // tremblements adoucis (surtout pendant les boss) pour que le combat reste lisible
+    if (!cam._softShake) { const sh = cam.shake.bind(cam); cam._softShake = true; cam.shake = (d, it = 0.005, ...r) => { const b = !!this.boss; return sh(d * (b ? 0.6 : 0.85), Math.min(b ? 0.004 : 0.008, it * (b ? 0.35 : 0.7)), ...r); }; }
     cam.setZoom(Z).setBackgroundColor('#07060f').setRoundPixels(true).centerOn(W / 2, H / 2);
     const vw = cw / Z, vh = ch / Z;
     const gold = this.gold = !!info.golden, TH = this.TH = themeOf(run.floor), tid = themeIdOf(run.floor);
@@ -176,7 +178,7 @@ class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.enemies, this.breaks);
     this.physics.add.collider(this.pickups, this.breaks);
     if (this.movers.length) { this.physics.add.collider(this.player, this.movers, null, () => !(this.ps.drop > 0) && !this.ps.climb && this.player.body.velocity.y >= -10, this); this.physics.add.collider(this.pickups, this.movers); }
-    this.physics.add.overlap(this.player, this.enemies, (pl, e) => { if (!e.dead && !e.harmless) this.hurtPlayer(e); });
+    this.physics.add.overlap(this.player, this.enemies, (pl, e) => { if (e.active && !e.dead && !e.harmless) this.hurtPlayer(e); });
     this.physics.add.overlap(this.player, this.hazards, (pl, h) => { if (h.hurts) { const hit = this.ps.inv <= 0; this.hurtPlayer(h); if (h.isOrb && hit) { if (h.g) h.g.destroy(); h.destroy(); } } });
     this.physics.add.overlap(this.player, this.pickups, (pl, o) => this.collect(o));
     // UI, musique, bannière
@@ -398,7 +400,7 @@ class GameScene extends Phaser.Scene {
     Snd.sfx('upgrade'); this.dropCoins(this.player.x, this.player.y - 30, 4 + this.run.floor);
   }
   hurtEnemy(e, dmg, dir, knock = 130, crit = false, quiet = false) {
-    if (e.dead || !e.active) return;
+    if (!e || e.dead || !e.active || !e.body) return;
     if (e.inv) { if (!quiet) { this.fx.explode(3, e.x, e.y); Snd.sfx('ge_clank'); } return; }
     if (quiet) { e.hp -= dmg; this.dmgNum && this.dmgNum(e, dmg, false); if (e.boss) this.registry.set('boss', { name: e.bname, hp: Math.max(0, e.hp), max: e.maxhp }); if (e.hp <= 0) this.killEnemy(e); return; }
     e.hp -= dmg;
@@ -653,7 +655,7 @@ class GameScene extends Phaser.Scene {
     }
     if (st.climb) { st.climb = null; this.player.body.setAllowGravity(true); }
     run.floorHit = true; run.hearts--; st.hearts = run.hearts; this.combo = 0; this.comboT = 0; this.registry.set('combo', 0);
-    st.inv = st.up.voile ? 2.2 : 1.1; st.atk = 0; st.rolling = 0; if (st.up.epines) this.thorns(); this.player.angle = 0; this.slash.setVisible(false);
+    st.inv = st.up.voile ? 2.2 : 1.1; st.atk = 0; st.rolling = 0; if (st.up.epines) this.time.delayedCall(0, () => this.thorns()); this.player.angle = 0; this.slash.setVisible(false);
     const dir = this.player.x < src.x ? -1 : 1;
     this.player.setVelocity(dir * 160, -200); st.lock = 0.25;
     this.cameras.main.shake(160, 0.012); this.cameras.main.flash(90, 120, 0, 20);
@@ -912,7 +914,7 @@ class GameScene extends Phaser.Scene {
   bossDefeated(e) {
     this.rs.h = 1; this.boss = null; this.registry.set('boss', null);
     this.hazards.getChildren().forEach(h => h.g && h.g.destroy()); this.hazards.clear(true, true);
-    (this.minions || []).forEach(m => { if (m.active && !m.dead) { this.fx.explode(8, m.x, m.y); m.destroy(); } });
+    (this.minions || []).forEach(m => { if (m.active && !m.dead) { m.dead = true; this.fx.explode(8, m.x, m.y); this.shatter && this.shatter(m); m.destroy(); } });
     this.cameras.main.flash(400, 255, 255, 255); this.cameras.main.shake(500, 0.012);
     Snd.sfx('roar'); Snd.play('floor', this.run.floor);
     this.seal(false);
@@ -1160,6 +1162,12 @@ class GameScene extends Phaser.Scene {
     if (this.locked && this.enemies.countActive() === 0) this.unlockRoom();
   }
   update(time, delta) {
+    try { this.step(time, delta); } catch (err) {
+      console.error('Roque Castel (rattrapé) :', err && err.stack || err);
+      if (this.physics.world.isPaused && !this.leaving && !this.dead) { this.stopping = false; this.physics.resume(); }
+    }
+  }
+  step(time, delta) {
     const dt = Math.min(delta, 50) / 1000;
     this.ctl.update();
     if (this.ctl.pressed('pause') && !this.dead && !this.leaving) { this.scene.pause(); this.scene.launch('Pause'); return; }

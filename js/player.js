@@ -169,5 +169,6 @@ const PlayerMixin = {
     if (st.up.dbl && !st.down && !st.lasso) { st.face = -st.face; const r = this.attackRect(); st.face = -st.face; st.back = true; this.onAttack(r, st, true); st.back = false; }
   }
 };
-function bodyRect(o) { const b = o.body; return new Phaser.Geom.Rectangle(b.x, b.y, b.width, b.height); }
+// un objet détruit n'a plus de corps : rectangle vide hors de l'écran (évite un plantage)
+function bodyRect(o) { const b = o && o.body; return b ? new Phaser.Geom.Rectangle(b.x, b.y, b.width, b.height) : new Phaser.Geom.Rectangle(-9999, -9999, 0, 0); }
 const hitTest = (a, b) => Phaser.Geom.Intersects.RectangleToRectangle(a, b);
