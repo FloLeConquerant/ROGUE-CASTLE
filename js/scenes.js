@@ -209,12 +209,10 @@ class HubScene extends Phaser.Scene {
     d.hubChest = true;
     this.chest.setTexture('chestOpen'); if (this.chestGlow) this.chestGlow.destroy();
     this.fx.explode(20, this.chestX, 228); Snd.sfx('chest');
-    // bonus provisoire, à définir avec flo
-    let msg;
-    { const ids = availableUpgrades(d.pending).filter(k => !UPG[k].weapon); const id = pick(Math.random, ids); d.pending.push(id); msg = 'Bonus : ' + UPG[id].n + ' (' + UPG[id].d.toLowerCase() + ')'; Snd.sfx('upgrade'); }
-    Save.save();
-    const t = this.add.text(this.chestX, 200, msg, { fontFamily: FONT, fontSize: '8px', color: '#ffd76a', backgroundColor: '#0b0a14dd', padding: { x: 4, y: 3 }, align: 'center', wordWrap: { width: 160 } }).setOrigin(0.5, 1).setResolution(3).setDepth(45);
-    this.tweens.add({ targets: t, y: 186, alpha: 0, delay: 2600, duration: 700, onComplete: () => t.destroy() });
+    const run = { ups: d.pending.filter(k => !UPG[k].weapon), weapon: (d.pending.find(k => UPG[k].weapon) || 'epee') };
+    const id = rollPower(Math.random, run); d.pending.push(id); Save.save();
+    this.player.body.setVelocity(0, 0);
+    this.time.delayedCall(350, () => { this.scene.pause(); this.scene.launch('Roulette', { final: id, back: 'Hub' }); });
   }
   buy(it) {
     const d = Save.data, u = UPG[it.id], p = this.player;
@@ -226,10 +224,9 @@ class HubScene extends Phaser.Scene {
   }
   enter() {
     if (this.entering) return; this.entering = true;
-    const d = Save.data; let weapon = 'epee'; const ups = [];
-    d.pending.forEach(u => { if (UPG[u].weapon) weapon = u; else ups.push(u); });
-    const mh = 3 + ups.filter(u => u === 'coeur').length;
-    d.run = { seed: (Math.random() * 1e9) | 0, floor: 1, hearts: mh, maxHearts: mh, ups, weapon, room: 0, entry: 'start', rooms: {} };
+    const d = Save.data;
+    d.run = { seed: (Math.random() * 1e9) | 0, floor: 1, hearts: 3, maxHearts: 3, ups: [], weapon: 'epee', room: 0, entry: 'start', rooms: {} };
+    d.pending.forEach(u => applyPower(d.run, u));
     d.pending = []; d.hubChest = false; Save.save();
     Snd.sfx('door');
     this.cameras.main.fadeOut(500, 0, 0, 0);
@@ -268,8 +265,9 @@ class UIScene extends Phaser.Scene {
   }
   update() {
     const run = Save.data.run; if (!run) return;
-    if (this.hk !== run.hearts + '/' + run.maxHearts) {
-      this.hk = run.hearts + '/' + run.maxHearts;
+    if (this.hk !== run.hearts + '/' + run.maxHearts + (run.shield ? 's' : '')) {
+      this.hk = run.hearts + '/' + run.maxHearts + (run.shield ? 's' : '');
+      if (this.shieldG) { this.tweens.killTweensOf(this.shieldG); this.shieldG.destroy(); this.shieldG = null; }
       this.hearts.forEach(h => h.destroy());
       this.hearts = [];
       for (let i = 0; i < run.maxHearts; i++) this.hearts.push(this.add.image(32 + i * 38, 32, i < run.hearts ? 'heart' : 'heartE').setScale(3.8));
@@ -277,6 +275,11 @@ class UIScene extends Phaser.Scene {
       if (this.lastHearts !== undefined && run.hearts < this.lastHearts) { const h = this.hearts[run.hearts]; if (h) this.tweens.add({ targets: h, scale: { from: 5.5, to: 3.8 }, duration: 250 }); }
       if (this.lastHearts !== undefined && run.hearts > this.lastHearts) { const h = this.hearts[run.hearts - 1]; if (h) this.tweens.add({ targets: h, scale: { from: 5.5, to: 3.8 }, duration: 300, ease: 'Back.Out' }); }
       this.lastHearts = run.hearts;
+      if (run.shield) {
+        const i = Math.max(0, run.hearts - 1), g = this.shieldG = this.add.graphics({ x: 32 + i * 38, y: 32 });
+        g.lineStyle(3, 0x7fd6ff, 1).strokeCircle(0, 0, 19).lineStyle(6, 0x7fd6ff, 0.25).strokeCircle(0, 0, 21);
+        this.tweens.add({ targets: g, alpha: { from: 1, to: 0.55 }, duration: 700, yoyo: true, repeat: -1 });
+      }
     }
     if (this.lastCoins !== Save.data.coins) { if (this.lastCoins !== undefined) this.tweens.add({ targets: this.coinT, scale: { from: 1.25, to: 1 }, duration: 120 }); this.lastCoins = Save.data.coins; }
     this.coinT.setText(Save.data.coins + '');
@@ -292,6 +295,75 @@ class UIScene extends Phaser.Scene {
       this.bossG.fillStyle(0xff3b3b).fillRect(bx + 4, 488, 492 * Math.max(0, b.hp / b.max), 10);
       this.bossT.setText(b.name);
     }
+  }
+}
+
+// Roulette des pouvoirs
+const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+class RouletteScene extends Phaser.Scene {
+  constructor() { super('Roulette'); }
+  create(data) {
+    this.data0 = data; centerWide(this);
+    const W = this.scale.width, CW = 150, N = 28, X = 480;
+    this.add.rectangle(480, 270, 3000, 540, 0x07060f, 0.9);
+    this.add.text(X, 92, 'Coffre des compétences', { fontFamily: FONT, fontSize: '30px', color: '#6ff7d0', stroke: '#0b0a14', strokeThickness: 6 }).setOrigin(0.5).setShadow(0, 0, '#3ee0b0', 12, true, true);
+    const pool = Object.keys(UPG), R = Math.random;
+    const ids = []; for (let i = 0; i < N + 3; i++) ids.push(pool[Math.floor(R() * pool.length)]);
+    ids[N] = data.final;
+    for (let i = 1; i < ids.length; i++) if (ids[i] === ids[i - 1] || (i === N + 1 && ids[i] === data.final) || (i === N - 1 && ids[i] === data.final)) ids[i] = pool[(pool.indexOf(ids[i]) + 1 + (i % 3)) % pool.length];
+    ids[N] = data.final; if (ids[N - 1] === data.final) ids[N - 1] = pool[(pool.indexOf(data.final) + 2) % pool.length]; if (ids[N + 1] === data.final) ids[N + 1] = pool[(pool.indexOf(data.final) + 3) % pool.length];
+    this.strip = this.add.container(X, 260);
+    ids.forEach((id, i) => {
+      const u = UPG[id], c = this.add.container(i * CW, 0);
+      c.add(this.add.rectangle(0, 0, CW - 12, 170, 0x16121f, 1).setStrokeStyle(3, u.c, 0.8));
+      c.add(this.add.image(0, -28, 'gem').setScale(7).setTint(u.c));
+      c.add(this.add.text(0, 50, u.n, { fontFamily: FONT, fontSize: '16px', color: '#efeaff', align: 'center', wordWrap: { width: CW - 22 } }).setOrigin(0.5));
+      this.strip.add(c);
+    });
+    const mask = this.make.graphics({ add: false }).fillRect(X - 380, 160, 760, 200);
+    this.strip.setMask(mask.createGeometryMask());
+    const frame = this.add.graphics();
+    frame.lineStyle(4, 0xffd76a, 1).strokeRoundedRect(X - CW / 2 + 2, 168, CW - 4, 184, 10);
+    frame.fillStyle(0xffd76a).fillTriangle(X - 12, 156, X + 12, 156, X, 172).fillTriangle(X - 12, 364, X + 12, 364, X, 348);
+    const edge = this.add.graphics();
+    for (let i = 0; i < 12; i++) { edge.fillStyle(0x07060f, 1 - i / 12).fillRect(X - 380 + i * 8, 160, 8, 200).fillRect(X + 372 - i * 8, 160, 8, 200); }
+    this.nameT = this.add.text(X, 400, '', { fontFamily: FONT, fontSize: '30px', color: '#efeaff', stroke: '#0b0a14', strokeThickness: 6 }).setOrigin(0.5);
+    this.descT = this.add.text(X, 440, '', { fontFamily: FONT, fontSize: '18px', color: '#b9b0e0', align: 'center', wordWrap: { width: 640 } }).setOrigin(0.5, 0);
+    this.hint = this.add.text(X, 505, '', { fontFamily: FONT, fontSize: '14px', color: '#8178b0' }).setOrigin(0.5);
+    const target = -(N * CW) + (R() - 0.5) * (CW * 0.6);
+    const st = { v: 0 }; let last = 0;
+    this.tweens.add({
+      targets: st, v: target, duration: 3200, ease: 'Cubic.Out',
+      onUpdate: () => { this.strip.x = X + st.v; const k = Math.floor((-st.v + CW / 2) / CW); if (k !== last) { last = k; Snd.sfx('tick'); } },
+      onComplete: () => this.tweens.add({ targets: this.strip, x: X - N * CW, duration: 250, ease: 'Back.Out', onComplete: () => this.land(ids[N]) })
+    });
+    this.done = false; this.ready = false;
+  }
+  land(id) {
+    const u = UPG[id], card = this.strip.list[28];
+    Snd.sfx('upgrade'); this.cameras.main.flash(250, 111, 247, 208);
+    this.tweens.add({ targets: card, scale: 1.12, duration: 300, yoyo: true, repeat: 1 });
+    const col = '#' + u.c.toString(16).padStart(6, '0');
+    this.nameT.setText(u.n).setColor(col).setShadow(0, 0, col, 14, true, true);
+    this.descT.setText(u.d);
+    this.add.particles(480, 260, 'px', { speed: { min: 80, max: 260 }, lifespan: 700, scale: { start: 3, end: 0 }, blendMode: 'ADD', tint: u.c, emitting: false }).explode(30);
+    this.time.delayedCall(700, () => { this.ready = true; this.hint.setText(IS_TOUCH ? 'Touche l\'écran pour continuer' : 'Appuie sur une touche'); });
+    this.time.delayedCall(3800, () => this.finish());
+    const go = () => { if (this.ready) this.finish(); };
+    this.input.on('pointerdown', go); this.input.keyboard.on('keydown', go);
+    this.padGo = go;
+  }
+  update() {
+    if (!this.ready || this.done) return;
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (const p of pads) if (p && p.buttons.some(b => b.pressed)) { if (this.padWas === false) this.finish(); this.padWas = true; return; }
+    this.padWas = false;
+    if (Touch.attack || Touch.jump || Touch.roll || Touch.act) this.finish();
+  }
+  finish() {
+    if (this.done) return; this.done = true;
+    const back = this.data0.back;
+    this.scene.stop(); this.scene.resume(back);
   }
 }
 
@@ -434,6 +506,6 @@ class VictoryScene extends Phaser.Scene {
     physics: { default: 'arcade', arcade: { gravity: { y: 900 }, tileBias: 20, debug: false } },
     input: { gamepad: true, activePointers: 3 },
     audio: { noAudio: true },
-    scene: [BootScene, TitleScene, HubScene, GameScene, UIScene, PauseScene, DeathScene, VictoryScene]
+    scene: [BootScene, TitleScene, HubScene, GameScene, UIScene, PauseScene, DeathScene, VictoryScene, RouletteScene]
   });
 })();

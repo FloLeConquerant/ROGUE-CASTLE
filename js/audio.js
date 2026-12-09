@@ -64,6 +64,7 @@ const Snd = {
       case 'slam': this.tone('sine', 100, 30, 0.45, 0.45); this.noise(0.3, 0.4, 'lowpass', 900, 80); break;
       case 'throw': this.tone('square', 640, 300, 0.12, 0.08); break;
       case 'talk': this.tone('square', 300 + Math.random() * 200, 280, 0.05, 0.05); break;
+      case 'tick': this.tone('square', 1400, 1100, 0.03, 0.05); break;
       case 'select': this.tone('square', 660, 660, 0.05, 0.07); break;
       case 'confirm': this.tone('square', 523, 523, 0.06, 0.08); this.tone('square', 784, 784, 0.1, 0.08, 0.06); break;
       case 'drop': this.tone('sine', 1800 + Math.random() * 600, 600, 0.15, 0.05); break;

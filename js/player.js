@@ -2,9 +2,11 @@
 'use strict';
 function statsFromRun(run) {
   const ups = run ? run.ups : [], cnt = k => ups.filter(u => u === k).length;
-  const wp = WEAPONS[(run && run.weapon) || 'epee'];
+  const lasso = !!(run && run.lasso && ups.includes('lasso'));
+  const wp = lasso ? WEAPONS.lasso : WEAPONS[(run && run.weapon) || 'epee'];
   return {
-    up: { double: ups.includes('double'), accroche: ups.includes('accroche'), lame: ups.includes('lame'), aimant: ups.includes('aimant') },
+    up: { double: ups.includes('double'), accroche: ups.includes('accroche'), lame: ups.includes('lame'), aimant: ups.includes('aimant'), dbl: ups.includes('dbl'), orbes: ups.includes('orbes') },
+    lasso, knock: lasso ? 330 : 130,
     dmg: wp.dmg * (1 + 0.5 * cnt('force')), reach: wp.reach, adur: wp.dur * (ups.includes('vif') ? 0.7 : 1),
     rollDur: ups.includes('roulade') ? 0.42 : 0.3, rollCool: ups.includes('roulade') ? 0.22 : 0.45,
     maxJumps: ups.includes('double') ? 1 : 0
@@ -16,23 +18,25 @@ const PlayerMixin = {
     p.body.setSize(8, 13).setOffset(2, 4);
     p.setMaxVelocity(400, 420);
     this.ps = Object.assign({ face: 1, inv: 0, rollCd: 0, rolling: 0, atk: 0, atkCd: 0, atkDur: 0.2, coy: 0, buf: 0, drop: 0, lock: 0, comboT: 0, combo: 0, jumps: 0, airRoll: true, jumping: false, anim: 0, wall: 0 }, statsFromRun(Save.data.run));
-    this.actT = null; this.actVerb = 'x'; this.setAction(null);
+    this.actT = null; this.actVerb = 'x'; this.setAction(null); { const b = document.querySelector('button.a'); if (b) b.textContent = this.ps.lasso ? 'Lasso' : 'Épée'; }
     this.slash = this.add.image(0, 0, 'slash').setDepth(21).setVisible(false).setBlendMode('ADD');
+    this.slash2 = this.add.image(0, 0, 'slash').setDepth(21).setVisible(false).setBlendMode('ADD');
     this.pglow = this.add.image(x, y, 'glow').setTint(0x6ff7d0).setAlpha(0.16).setScale(2.4).setBlendMode('ADD').setDepth(24);
     this.dust = this.add.particles(0, 0, 'px', { speed: { min: 10, max: 40 }, angle: { min: 200, max: 340 }, lifespan: 350, scale: { start: 0.8, end: 0 }, tint: 0x8178b0, emitting: false, gravityY: 60 }).setDepth(22);
   },
-  setAction(verb) {
+  setAction(verb, soft) {
     if (!this.actT) this.actT = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '7px', color: '#ffe2a8', backgroundColor: '#0b0a14cc', padding: { x: 3, y: 2 } }).setOrigin(0.5, 1).setResolution(4).setDepth(45);
     const touch = document.body.classList.contains('touch');
-    this.actT.setVisible(!!verb && !touch);
+    this.actT.setVisible(!!verb && !touch && !soft);
     if (verb && this.player) this.actT.setText((touch ? '' : 'E : ') + verb).setPosition(this.player.x, this.player.y - 16);
-    if (this.actVerb !== verb) {
-      this.actVerb = verb;
+    const key = verb + (soft ? '~' : '');
+    if (this.actVerb !== key) {
+      this.actVerb = key;
       const b = document.getElementById('actb');
-      if (b) { b.textContent = verb || 'Action'; b.classList.toggle('ready', !!verb); }
+      if (b) { b.textContent = verb || 'Action'; b.classList.toggle('ready', !!verb && !soft); }
     }
   },
-  refreshStats() { Object.assign(this.ps, statsFromRun(Save.data.run)); },
+  refreshStats() { const st = statsFromRun(Save.data.run); Object.assign(this.ps, st); const b = document.querySelector('button.a'); if (b) b.textContent = st.lasso ? 'Lasso' : 'Épée'; },
   onGround() { const b = this.player.body; return b.blocked.down || b.touching.down; },
   onPlatform() {
     if (!this.layer) return false;
@@ -83,12 +87,20 @@ const PlayerMixin = {
     if (st.atk > 0) {
       st.atk -= dt;
       const prog = 1 - st.atk / st.atkDur;
-      const sl = this.slash;
-      if (st.down) sl.setPosition(p.x, p.y + 13).setAngle(90).setFlipX(false).setFlipY(false);
-      else sl.setPosition(p.x + st.face * 6, p.y - 1).setAngle(0).setFlipX(st.face < 0).setFlipY(st.combo === 1);
-      sl.setScale(st.reach / 20 * CHAR_SCALE).setAlpha(1 - prog).setVisible(prog < 0.8);
+      const sl = this.slash, s2 = this.slash2;
+      if (st.lasso && !st.down) {
+        const len = st.reach * CHAR_SCALE * Math.sin(Math.min(1, prog * 1.6) * Math.PI);
+        sl.setTexture('rope').setOrigin(0, 0.5).setAngle(0).setFlipY(false).setFlipX(st.face < 0).setPosition(p.x + st.face * 4, p.y - 2).setDisplaySize(Math.max(2, len), 6).setAlpha(1).setVisible(true);
+        if (st.face < 0) sl.setOrigin(1, 0.5);
+      } else {
+        sl.setTexture('slash').setOrigin(0.5);
+        if (st.down) sl.setPosition(p.x, p.y + 13).setAngle(90).setFlipX(false).setFlipY(false);
+        else sl.setPosition(p.x + st.face * 6, p.y - 1).setAngle(0).setFlipX(st.face < 0).setFlipY(st.combo === 1);
+        sl.setScale(st.reach / 20 * CHAR_SCALE).setAlpha(1 - prog).setVisible(prog < 0.8);
+      }
+      if (st.up.dbl && !st.down && !st.lasso) s2.setTexture('slash').setPosition(p.x - st.face * 6, p.y - 1).setFlipX(st.face > 0).setScale(st.reach / 20 * CHAR_SCALE * 0.85).setAlpha((1 - prog) * 0.8).setVisible(prog < 0.8);
       if (prog > 0.1 && prog < 0.65) this.attackHits();
-      if (st.atk <= 0) sl.setVisible(false);
+      if (st.atk <= 0) { sl.setVisible(false); s2.setVisible(false); }
     }
     // animation
     // atterrissage : petit écrasement et poussière
@@ -113,7 +125,8 @@ const PlayerMixin = {
     st.atkDur = st.adur; st.atk = st.atkDur; st.atkCd = st.atkDur * 0.9; st.down = down; st.hitSet = new Set();
     st.combo = st.comboT > 0 ? (st.combo + 1) % 3 : 0; st.comboT = st.atkDur + 0.3;
     Snd.sfx('swing');
-    if (this.onGround() && !down) p.setVelocityX(st.face * 70);
+    if (this.onGround() && !down && !st.lasso) p.setVelocityX(st.face * 70);
+    if (st.lasso) Snd.sfx('throw');
     if (st.combo === 2 && st.up.lame && this.spawnSpectral) this.spawnSpectral();
   },
   attackRect() {
@@ -121,7 +134,11 @@ const PlayerMixin = {
     if (st.down) return new Phaser.Geom.Rectangle(p.x - 11, p.y, 22, r + 2);
     return new Phaser.Geom.Rectangle(st.face > 0 ? p.x - 2 : p.x - r + 2, p.y - 14, r, 26);
   },
-  attackHits() { if (this.onAttack) this.onAttack(this.attackRect(), this.ps); }
+  attackHits() {
+    if (!this.onAttack) return;
+    const st = this.ps; this.onAttack(this.attackRect(), st);
+    if (st.up.dbl && !st.down && !st.lasso) { st.face = -st.face; const r = this.attackRect(); st.face = -st.face; st.back = true; this.onAttack(r, st, true); st.back = false; }
+  }
 };
 function bodyRect(o) { const b = o.body; return new Phaser.Geom.Rectangle(b.x, b.y, b.width, b.height); }
 const hitTest = (a, b) => Phaser.Geom.Intersects.RectangleToRectangle(a, b);

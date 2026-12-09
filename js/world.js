@@ -35,11 +35,30 @@ const UPG = {
   lame: { n: 'Lame spectrale', d: 'Le 3e coup lance une lame fantôme', p: 50, c: 0x7fd6ff },
   aimant: { n: 'Bourse du voleur', d: '+50 % de pièces, les attire', p: 20, c: 0xffd76a },
   longue: { n: 'Épée longue', d: 'Arme : plus de portée et de dégâts, plus lente', p: 40, weapon: 1, c: 0xdfe4f5 },
-  dague: { n: 'Dague rapide', d: 'Arme : courte mais très rapide', p: 35, weapon: 1, c: 0xdfe4f5 }
+  dague: { n: 'Dague rapide', d: 'Arme : courte mais très rapide', p: 35, weapon: 1, c: 0xdfe4f5 },
+  dbl: { n: 'Double lame', d: 'Tes coups frappent aussi derrière toi', p: 40, c: 0xff8a5a },
+  lasso: { n: 'Lasso', d: 'Deuxième arme : longue portée, repousse loin (sauf les boss). Action pour changer', p: 40, c: 0xd9a066 },
+  orbes: { n: 'Orbes arcaniques', d: 'Deux orbes tournent autour de toi et blessent', p: 55, w: 0.6, c: 0xb05cff },
+  bouclier: { n: "Bouclier d'âme", d: 'Encaisse un coup à ta place, se recharge à chaque étage', p: 45, w: 0.8, c: 0x7fd6ff },
+  seconde: { n: 'Seconde chance', d: 'Une fois par partie, tu te relèves avec 2 cœurs', p: 60, w: 0.35, c: 0x6ff7d0 }
 };
+function wpick(R, ids) { const tot = ids.reduce((a, k) => a + (UPG[k].w || 1), 0); let r = R() * tot; for (const k of ids) { r -= UPG[k].w || 1; if (r <= 0) return k; } return ids[ids.length - 1]; }
+function rollPower(R, run) {
+  const owned = run.ups.concat([run.weapon]);
+  let choices = availableUpgrades(owned).filter(k => k !== run.weapon);
+  const fresh = choices.filter(k => !UPG[k].stack);
+  if (fresh.length && R() < 0.8) choices = fresh;
+  return wpick(R, choices);
+}
+function applyPower(run, id) {
+  const u = UPG[id];
+  if (u.weapon) run.weapon = id;
+  else { run.ups.push(id); if (id === 'coeur') { run.maxHearts++; run.hearts++; } if (id === 'bouclier') run.shield = true; }
+}
 const WEAPONS = {
   epee: { n: 'Petite épée', dmg: 1, reach: 20, dur: 0.24 },
   longue: { n: 'Épée longue', dmg: 1.6, reach: 28, dur: 0.34 },
+  lasso: { n: 'Lasso', dmg: 0.8, reach: 42, dur: 0.32 },
   dague: { n: 'Dague rapide', dmg: 0.7, reach: 15, dur: 0.15 }
 };
 function availableUpgrades(owned) {
@@ -97,12 +116,12 @@ function genFloor(seed, floor) {
     if (boss) break;
   }
   const dist2 = bfs(rooms, 0);
+  rooms.forEach(r => r.dist = dist2[r.id]);
   const cands = rooms.filter(r => r.type === 'combat').sort((a, b) => Math.abs(dist2[a.id] - 4) - Math.abs(dist2[b.id] - 4));
   if (cands[0]) cands[0].type = 'safe';
-  shuffle(R, rooms.filter(r => r.type === 'combat')).slice(0, 2).forEach(r => r.type = 'chest');
+  shuffle(R, rooms.filter(r => r.type === 'combat' && r.dist >= 1)).slice(0, 2).forEach(r => r.type = 'chest');
   for (const r of rooms) {
     r.w = 24;
-    r.dist = dist2[r.id];
   }
   return FLOORS[key] = { rooms, seed, floor, bossKind: floor % 10 === 0 ? 'geolier' : (R() < 0.5 ? 'ratroi' : 'bourreau') };
 }
@@ -146,7 +165,7 @@ function buildRoom(fl, room) {
       for (let y = FL - 4; y < FL; y++) { g[y][wall] = -1; info.breaks.push({ x: wall, y }); }
       const nx = (x0 + 1.5) * TS;
       info.niche = { side, x: nx };
-      if (R() < 0.55) info.chests.push({ x: nx, y: FLY, rare: true, coins: ri(R, 12, 20) + f * 2, item: 'up' });
+      if (R() < 0.25) info.chests.push({ x: nx, y: FLY, rare: true, coins: ri(R, 12, 20) + f * 2, item: 'up' });
       else for (let i = 0; i < 6 + f; i++) info.decor.push({ coinPile: true, x: nx - 14 + R() * 28, y: FLY - 8 });
     }
   }
@@ -167,9 +186,8 @@ function buildRoom(fl, room) {
     for (let k = 0; k < 14; k++) { const x = ri(R, 6, w - 7); if (floorFree(x) && !spiky.has(x) && Math.abs(x - cx) > 1) return x; }
     return null;
   };
-  if (t === 'combat' || t === 'chest') {
+  if (t === 'combat') {
     let n = Math.min(6, 1 + Math.floor(f / 2) + ri(R, 1, 2));
-    if (t === 'chest') n = Math.max(1, n - 2);
     for (let i = 0; i < n; i++) {
       const r = R();
       let kind = r < 0.28 ? 'rat' : r < 0.46 ? 'bat' : r < 0.66 ? 'skel' : r < 0.84 ? 'fou' : 'lant';
@@ -183,9 +201,7 @@ function buildRoom(fl, room) {
   }
   info.lock = t === 'combat' && info.enemies.length >= 2 && R() < 0.5;
   if (t !== 'boss' && t !== 'safe') for (let k = 0, n = ri(R, 0, 3); k < n; k++) { const x = groundSpot(); if (x !== null) info.pots.push({ x: x * TS + 8 + ri(R, -3, 3), y: FLY, potion: R() < 0.1 }); }
-  if (t === 'chest' || (t === 'combat' && R() < 0.2)) {
-    const x = groundSpot(); if (x !== null) info.chests.push({ x: x * TS + 8, y: FLY, rare: t === 'chest' && R() < 0.4, coins: ri(R, 6, 12) + f, item: R() < 0.55 ? 'up' : R() < 0.65 ? 'potion' : null });
-  }
+  if (t === 'chest') { info.altar = true; info.chests.push({ x: cx * TS + 40, y: FLY, rare: true, altar: true, coins: ri(R, 4, 8) + f, item: 'up' }); }
   if (t === 'safe') {
     info.heal = { x: (cx + 4) * TS, y: FLY };
     const spots = shuffle(R, [4, 7, cx - 4, cx + 7, cx + 9]).slice(0, ri(R, 2, 3));

@@ -536,6 +536,7 @@ SPR.lant2 = ['....kkkk....', '...kddddk...', '..kdeeeedk..', '.kdeEwwEedk.', '.k
 SPR.orb = ['.kEEk.', 'kEeeEk', 'Eewe eE'.replace(' ', 'e'), 'EeeeeE', 'kEeeEk', '.kEEk.'];
 SPR.pot = ['...kkkk...', '..kBbbBk..', '...kbbk...', '..kbbbbk..', '.kbybbybk.', 'kbbbbbbbbk', 'kbBbbbbBbk', 'kbbbbbbbbk', '.kbBBBBbk.', '..kkkkkk..'];
 function makeExtras(scene) {
+  canvasTex(scene, 'rope', 48, 6, (c) => { for (let x = 0; x < 42; x++) { c.fillStyle = x % 4 < 2 ? '#d9a066' : '#8a5a3a'; c.fillRect(x, 2 + (x % 6 < 3 ? 0 : 1), 1, 2); } c.strokeStyle = '#d9a066'; c.lineWidth = 1.5; c.beginPath(); c.arc(44, 3, 2.5, 0, 7); c.stroke(); });
   ['fou1', 'fou2', 'fouAtk', 'lant1', 'lant2', 'orb', 'pot'].forEach(k => texFromRows(scene, k, SPR[k]));
   canvasTex(scene, 'spikes', 16, 8, (c) => {
     for (let i = 0; i < 4; i++) { const x = i * 4; c.fillStyle = '#0b0a14'; c.beginPath(); c.moveTo(x, 8); c.lineTo(x + 2, 0); c.lineTo(x + 4, 8); c.fill(); c.fillStyle = '#c9cfe6'; c.fillRect(x + 2, 2, 1, 5); c.fillStyle = '#8a91b4'; c.fillRect(x + 1, 5, 1, 3); }
