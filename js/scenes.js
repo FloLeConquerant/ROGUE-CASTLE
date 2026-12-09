@@ -130,7 +130,7 @@ class HubScene extends Phaser.Scene {
     const offers = shuffle(Math.random, availableUpgrades(owned).filter(k => !(UPG[k].weapon && owned.some(o => UPG[o].weapon)))).slice(0, 3);
     this.items = offers.map((id, i) => {
       const x = 38 + i * 26, u = UPG[id];
-      const s = this.add.image(x, 194, 'gem').setTint(u.c).setDepth(9);
+      const s = this.add.image(x, 194, 'ic_' + id).setScale(0.75).setDepth(9);
       this.tweens.add({ targets: s, y: 191, duration: 700 + i * 90, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
       const pt = this.add.text(x, 210, u.p + '', { fontFamily: FONT, fontSize: '7px', color: '#ffd76a', stroke: '#0b0a14', strokeThickness: 2 }).setOrigin(0.5, 0).setResolution(3).setDepth(9);
       return { id, s, pt, x, sold: false };
@@ -255,6 +255,27 @@ class UIScene extends Phaser.Scene {
     this.game.events.on('banner', onBanner);
     this.events.once('shutdown', () => this.game.events.off('banner', onBanner));
     this.key = '';
+    this.comboT = this.add.text(W - 18, 132, '', { fontFamily: FONT, fontSize: '26px', color: '#ffb347', stroke: '#0b0a14', strokeThickness: 6 }).setOrigin(1, 0.5);
+    this.comboS = this.add.text(W - 18, 156, '', { fontFamily: FONT, fontSize: '13px', color: '#ffd76a', stroke: '#0b0a14', strokeThickness: 4 }).setOrigin(1, 0.5);
+    this.upIcons = []; this.upKey = '';
+    const onToast = id => this.toast(id);
+    this.game.events.on('toast', onToast);
+    this.events.once('shutdown', () => this.game.events.off('toast', onToast));
+    const onCombo = n => { this.banner('Combo x' + n + ' !', 'Continue sans te faire toucher'); };
+    this.game.events.on('combo', onCombo);
+    this.events.once('shutdown', () => this.game.events.off('combo', onCombo));
+  }
+  toast(id) {
+    const u = UPG[id]; if (!u) return;
+    if (this.toastC) this.toastC.destroy();
+    const W = this.W, c = this.toastC = this.add.container(W / 2, 410).setAlpha(0);
+    const tN = this.add.text(-150, -12, u.n, { fontFamily: FONT, fontSize: '18px', color: '#' + u.c.toString(16).padStart(6, '0') }).setOrigin(0, 0.5);
+    const tD = this.add.text(-150, 12, u.d, { fontFamily: FONT, fontSize: '14px', color: '#efeaff', wordWrap: { width: 330 } }).setOrigin(0, 0.5);
+    const w = Math.max(tN.width, tD.width) + 220;
+    c.add(this.add.rectangle(-210 + w / 2, 0, w, 60, 0x0b0a14, 0.85).setStrokeStyle(2, u.c, 0.8));
+    c.add(this.add.image(-180, 0, 'ic_' + id).setScale(2.6)); c.add([tN, tD]);
+    this.tweens.add({ targets: c, alpha: 1, y: 400, duration: 250 });
+    this.tweens.add({ targets: c, alpha: 0, delay: 3200, duration: 500, onComplete: () => c.destroy() });
   }
   banner(a, b) {
     this.tweens.killTweensOf([this.banT, this.banS]);
@@ -286,6 +307,18 @@ class UIScene extends Phaser.Scene {
     this.floorT.setText('Cachots · étage ' + run.floor);
     const key = run.floor + ':' + run.room + ':' + Object.keys(run.rooms).length;
     if (key !== this.key) { this.key = key; drawMap(this.mapG, run, this.W - 92, 64, 18, 12, 6, 76, 50); }
+    const cb = this.registry.get('combo') || 0;
+    if (cb !== this.lastCombo) {
+      this.lastCombo = cb;
+      if (cb >= 3) { this.comboT.setText('x' + cb).setColor(cb >= 20 ? '#ff5a6e' : cb >= 10 ? '#ff9a3a' : '#ffd76a'); this.comboS.setText('combo'); this.tweens.add({ targets: this.comboT, scale: { from: 1.35, to: 1 }, duration: 140 }); }
+      else { this.comboT.setText(''); this.comboS.setText(''); }
+    }
+    const uk = run.ups.join(',');
+    if (uk !== this.upKey) {
+      this.upKey = uk; this.upIcons.forEach(o => o.destroy()); this.upIcons = [];
+      const uniq = [...new Set(run.ups)];
+      uniq.slice(0, 12).forEach((k, i) => { const n = run.ups.filter(u => u === k).length; const x = 26 + i * 30; this.upIcons.push(this.add.image(x, 140, 'ic_' + k).setScale(1.6)); if (n > 1) this.upIcons.push(this.add.text(x + 10, 148, 'x' + n, { fontFamily: FONT, fontSize: '11px', color: '#efeaff', stroke: '#0b0a14', strokeThickness: 3 }).setOrigin(0.5)); });
+    }
     const b = this.registry.get('boss');
     this.bossG.clear(); this.bossT.setText('');
     if (b) {
@@ -316,7 +349,7 @@ class RouletteScene extends Phaser.Scene {
     ids.forEach((id, i) => {
       const u = UPG[id], c = this.add.container(i * CW, 0);
       c.add(this.add.rectangle(0, 0, CW - 12, 170, 0x16121f, 1).setStrokeStyle(3, u.c, 0.8));
-      c.add(this.add.image(0, -28, 'gem').setScale(7).setTint(u.c));
+      c.add(this.add.image(0, -26, 'glow').setTint(u.c).setAlpha(0.35).setScale(1.3).setBlendMode('ADD')); c.add(this.add.image(0, -26, 'ic_' + id).setScale(4.5));
       c.add(this.add.text(0, 50, u.n, { fontFamily: FONT, fontSize: '16px', color: '#efeaff', align: 'center', wordWrap: { width: CW - 22 } }).setOrigin(0.5));
       this.strip.add(c);
     });
@@ -327,9 +360,9 @@ class RouletteScene extends Phaser.Scene {
     frame.fillStyle(0xffd76a).fillTriangle(X - 12, 156, X + 12, 156, X, 172).fillTriangle(X - 12, 364, X + 12, 364, X, 348);
     const edge = this.add.graphics();
     for (let i = 0; i < 12; i++) { edge.fillStyle(0x07060f, 1 - i / 12).fillRect(X - 380 + i * 8, 160, 8, 200).fillRect(X + 372 - i * 8, 160, 8, 200); }
-    this.nameT = this.add.text(X, 400, '', { fontFamily: FONT, fontSize: '30px', color: '#efeaff', stroke: '#0b0a14', strokeThickness: 6 }).setOrigin(0.5);
-    this.descT = this.add.text(X, 440, '', { fontFamily: FONT, fontSize: '18px', color: '#b9b0e0', align: 'center', wordWrap: { width: 640 } }).setOrigin(0.5, 0);
-    this.hint = this.add.text(X, 505, '', { fontFamily: FONT, fontSize: '14px', color: '#8178b0' }).setOrigin(0.5);
+    this.nameT = this.add.text(X, 392, '', { fontFamily: FONT, fontSize: '30px', color: '#efeaff', stroke: '#0b0a14', strokeThickness: 6 }).setOrigin(0.5);
+    this.descT = this.add.text(X, 428, '', { fontFamily: FONT, fontSize: '20px', color: '#efeaff', align: 'center', wordWrap: { width: 600 }, backgroundColor: '#16121fcc', padding: { x: 14, y: 6 } }).setOrigin(0.5, 0);
+    this.hint = this.add.text(X, 494, '', { fontFamily: FONT, fontSize: '14px', color: '#8178b0' }).setOrigin(0.5);
     const target = -(N * CW) + (R() - 0.5) * (CW * 0.6);
     const st = { v: 0 }; let last = 0;
     this.tweens.add({
@@ -376,13 +409,15 @@ function drawMap(g, run, cx, cy, cw, ch, gap, halfW, halfH) {
   const pos = r => [cx + (r.gx - cur.gx) * (cw + gap), cy + (r.gy - cur.gy) * (ch + gap)];
   const inside = (x, y) => x > cx - halfW + cw / 2 && x < cx + halfW - cw / 2 && y > cy - halfH + ch / 2 && y < cy + halfH - ch / 2;
   const seen = r => run.rooms[r.id] && run.rooms[r.id].v;
+  const revealed = r => !r.hidden || !!run.rooms[r.id];
   const known = new Set();
-  fl.rooms.forEach(r => { if (seen(r)) { known.add(r.id); Object.values(r.ex).forEach(n => known.add(n)); } });
+  fl.rooms.forEach(r => { if (seen(r)) { known.add(r.id); Object.values(r.ex).forEach(n => { if (revealed(fl.rooms[n])) known.add(n); }); } });
   fl.rooms.forEach(r => {
     if (!seen(r)) return;
     const [x, y] = pos(r);
     for (const d in r.ex) {
       const n = fl.rooms[r.ex[d]], [nx, ny] = pos(n);
+      if (!revealed(n)) continue;
       if (inside(x, y) && inside(nx, ny)) g.lineStyle(2, 0x51497a).lineBetween(x, y, nx, ny);
     }
   });
@@ -394,6 +429,8 @@ function drawMap(g, run, cx, cy, cw, ch, gap, halfW, halfH) {
       g.lineStyle(1, 0x8178b0).strokeRect(x - cw / 2, y - ch / 2, cw, ch);
       if (r.type === 'safe') g.fillStyle(0xffb347).fillCircle(x, y, Math.min(cw, ch) / 4);
       if (r.type === 'boss') g.fillStyle(0xff3b3b).fillCircle(x, y, Math.min(cw, ch) / 3);
+      if (r.type === 'chest' || (r.type === 'secret' && r.skill)) g.fillStyle(0xffd76a).fillRect(x - 2, y - 2, 4, 4);
+      if (r.type === 'secret') g.lineStyle(1, 0xc98fff).strokeRect(x - cw / 2, y - ch / 2, cw, ch);
     } else { g.fillStyle(0x16121f).fillRect(x - cw / 2, y - ch / 2, cw, ch); g.lineStyle(1, 0x51497a, 0.8).strokeRect(x - cw / 2, y - ch / 2, cw, ch); }
   });
 }
@@ -408,9 +445,10 @@ class PauseScene extends Phaser.Scene {
     const run = Save.data.run;
     if (run && !this.hub) {
       const g = this.add.graphics(); drawMap(g, run, 330, 230, 34, 22, 10, 270, 150);
-      const ups = run.ups.map(k => UPG[k].n);
-      const tx = 'Arme : ' + WEAPONS[run.weapon].n + '\n\n' + (ups.length ? 'Améliorations :\n· ' + ups.join('\n· ') : 'Aucune amélioration pour l\'instant.\nOuvre des coffres !');
-      this.add.text(640, 90, tx, { fontFamily: FONT, fontSize: '16px', color: '#cfc8f0', lineSpacing: 4, wordWrap: { width: 300 } });
+      this.add.text(640, 80, 'Arme : ' + WEAPONS[run.weapon].n, { fontFamily: FONT, fontSize: '16px', color: '#cfc8f0' });
+      const ups = run.ups;
+      if (!ups.length) this.add.text(640, 112, 'Aucun pouvoir pour l\'instant.\nOuvre des coffres !', { fontFamily: FONT, fontSize: '15px', color: '#8f86b8' });
+      ups.slice(0, 11).forEach((k, i) => { const y = 120 + i * 26; this.add.image(652, y, 'ic_' + k).setScale(1.4); this.add.text(670, y, UPG[k].n, { fontFamily: FONT, fontSize: '14px', color: '#efeaff' }).setOrigin(0, 0.5); });
       this.add.text(330, 400, 'Les Cachots · étage ' + run.floor + '   ■ toi  ● repos  ● boss', { fontFamily: FONT, fontSize: '14px', color: '#8f86b8' }).setOrigin(0.5);
     }
     this.menu = new Menu(this, 480, 440, [

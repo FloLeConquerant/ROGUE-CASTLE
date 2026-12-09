@@ -404,6 +404,7 @@ function makeAllTextures(scene) {
   });
   makeSceneries(scene);
   makeExtras(scene);
+  makeArt2(scene);
 }
 
 function sky(c, w, h, stops) {

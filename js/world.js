@@ -28,18 +28,18 @@ const DIRS = { L: [-1, 0], R: [1, 0], U: [0, -1], D: [0, 1] }, OPP = { L: 'R', R
 const UPG = {
   coeur: { n: 'Cœur de pierre', d: '+1 cœur maximum', p: 30, stack: 1, c: 0xff5a6e },
   force: { n: 'Lame affûtée', d: '+50 % de dégâts', p: 35, stack: 1, c: 0xffb347 },
-  vif: { n: 'Poignet vif', d: 'Attaques plus rapides', p: 30, c: 0xffd76a },
-  roulade: { n: 'Bottes du fuyard', d: 'Roulade plus longue, plus souvent', p: 25, c: 0x7fd6ff },
-  double: { n: 'Ailes de chauve-souris', d: 'Double saut', p: 45, c: 0xc98fff },
+  vif: { n: 'Poignet vif', d: 'Attaques 30 % plus rapides', p: 30, c: 0xffd76a },
+  roulade: { n: 'Bottes du fuyard', d: 'Roulade plus longue et plus fréquente', p: 25, c: 0x7fd6ff },
+  double: { n: 'Ailes de chauve-souris', d: 'Double saut : saute une 2e fois en l\'air', p: 45, c: 0xc98fff },
   accroche: { n: 'Gantelets griffus', d: 'Accroche aux murs et saut mural', p: 40, c: 0xc98fff },
   lame: { n: 'Lame spectrale', d: 'Le 3e coup lance une lame fantôme', p: 50, c: 0x7fd6ff },
   aimant: { n: 'Bourse du voleur', d: '+50 % de pièces, les attire', p: 20, c: 0xffd76a },
   longue: { n: 'Épée longue', d: 'Arme : plus de portée et de dégâts, plus lente', p: 40, weapon: 1, c: 0xdfe4f5 },
   dague: { n: 'Dague rapide', d: 'Arme : courte mais très rapide', p: 35, weapon: 1, c: 0xdfe4f5 },
   dbl: { n: 'Double lame', d: 'Tes coups frappent aussi derrière toi', p: 40, c: 0xff8a5a },
-  lasso: { n: 'Lasso', d: 'Deuxième arme : longue portée, repousse loin (sauf les boss). Action pour changer', p: 40, c: 0xd9a066 },
+  lasso: { n: 'Lasso', d: '2e arme : frappe de loin, repousse loin (sauf boss). Bouton Action pour changer', p: 40, c: 0xd9a066 },
   orbes: { n: 'Orbes arcaniques', d: 'Deux orbes tournent autour de toi et blessent', p: 55, w: 0.6, c: 0xb05cff },
-  bouclier: { n: "Bouclier d'âme", d: 'Encaisse un coup à ta place, se recharge à chaque étage', p: 45, w: 0.8, c: 0x7fd6ff },
+  bouclier: { n: "Bouclier d'âme", d: 'Prend un coup à ta place, revient à chaque étage', p: 45, w: 0.8, c: 0x7fd6ff },
   seconde: { n: 'Seconde chance', d: 'Une fois par partie, tu te relèves avec 2 cœurs', p: 60, w: 0.35, c: 0x6ff7d0 }
 };
 function wpick(R, ids) { const tot = ids.reduce((a, k) => a + (UPG[k].w || 1), 0); let r = R() * tot; for (const k of ids) { r -= UPG[k].w || 1; if (r <= 0) return k; } return ids[ids.length - 1]; }
@@ -119,7 +119,20 @@ function genFloor(seed, floor) {
   rooms.forEach(r => r.dist = dist2[r.id]);
   const cands = rooms.filter(r => r.type === 'combat').sort((a, b) => Math.abs(dist2[a.id] - 4) - Math.abs(dist2[b.id] - 4));
   if (cands[0]) cands[0].type = 'safe';
-  shuffle(R, rooms.filter(r => r.type === 'combat' && r.dist >= 1)).slice(0, 2).forEach(r => r.type = 'chest');
+  // Salle secrète : une au maximum par étage, cachée derrière un mur fissuré, absente de la carte
+  let secret = null;
+  for (const hst of shuffle(R, rooms.filter(r => r.type === 'combat' && r.dist >= 1))) {
+    for (const d of shuffle(R, ['L', 'R'])) {
+      const nx = hst.gx + DIRS[d][0];
+      if (at[nx + ',' + hst.gy] || hst.ex[d] !== undefined) continue;
+      secret = add(nx, hst.gy); secret.type = 'secret'; secret.hidden = true; secret.host = hst.id; secret.dist = hst.dist + 1;
+      hst.ex[d] = secret.id; secret.ex[OPP[d]] = hst.id; hst.secret = d; break;
+    }
+    if (secret) break;
+  }
+  if (secret) secret.skill = R() < 0.4;
+  // Coffres de compétences : 2 au maximum par étage (salle secrète comprise)
+  shuffle(R, rooms.filter(r => r.type === 'combat' && r.dist >= 1 && r.secret === undefined)).slice(0, secret && secret.skill ? 1 : 2).forEach(r => r.type = 'chest');
   for (const r of rooms) {
     r.w = 24;
   }
@@ -155,19 +168,10 @@ function buildRoom(fl, room) {
     for (let i = 0; i < npl; i++) { const y = ri(R, 7, 8), len = ri(R, 3, 5), x = ri(R, 4, w - 5 - len); plat(y, x, x + len - 1); }
     if (R() < 0.5) { const y = 4, len = ri(R, 3, 4), x = ri(R, 5, w - 6 - len); plat(y, x, x + len - 1); }
   }
-  // Salle secrète derrière un mur fissuré
-  if (t !== 'boss' && t !== 'start' && R() < 0.45) {
-    const side = ex.L === undefined ? 'L' : (ex.R === undefined ? 'R' : null);
-    if (side) {
-      const x0 = side === 'L' ? 1 : w - 4, wall = side === 'L' ? 4 : w - 5;
-      for (let x = Math.min(x0, wall); x <= Math.max(x0 + 2, wall); x++) g[FL - 5][x] = 0;
-      for (let x = x0; x < x0 + 3; x++) for (let y = FL - 4; y < FL; y++) g[y][x] = -1;
-      for (let y = FL - 4; y < FL; y++) { g[y][wall] = -1; info.breaks.push({ x: wall, y }); }
-      const nx = (x0 + 1.5) * TS;
-      info.niche = { side, x: nx };
-      if (R() < 0.25) info.chests.push({ x: nx, y: FLY, rare: true, coins: ri(R, 12, 20) + f * 2, item: 'up' });
-      else for (let i = 0; i < 6 + f; i++) info.decor.push({ coinPile: true, x: nx - 14 + R() * 28, y: FLY - 8 });
-    }
+  // Mur fissuré qui cache l'entrée de la salle secrète
+  if (room.secret) {
+    const wx = room.secret === 'L' ? 0 : w - 1;
+    for (let y = FL - 4; y < FL; y++) info.breaks.push({ x: wx, y });
   }
   // Pièges à pics
   const spiky = new Set(); info.spikes = []; info.pots = [];
@@ -193,20 +197,66 @@ function buildRoom(fl, room) {
       let kind = r < 0.28 ? 'rat' : r < 0.46 ? 'bat' : r < 0.66 ? 'skel' : r < 0.84 ? 'fou' : 'lant';
       if (kind === 'fou' && f < 2) kind = 'rat';
       if (kind === 'lant' && f < 3) kind = 'bat';
+      if (f >= 4 && R() < 0.14) kind = 'garg';
       const elite = f >= 2 && R() < Math.min(0.15, 0.03 * f);
       if (kind === 'bat') info.enemies.push({ kind, elite, x: ri(R, 6, w - 7) * TS + 8, y: 26 });
+      else if (kind === 'garg') info.enemies.push({ kind, elite, x: ri(R, 6, w - 7) * TS + 8, y: ri(R, 2, 3) * TS });
       else if (kind === 'lant') info.enemies.push({ kind, elite, x: ri(R, 6, w - 7) * TS + 8, y: ri(R, 4, 7) * TS });
       else { const x = groundSpot(); if (x !== null) info.enemies.push({ kind, elite, x: x * TS + 8, y: FLY - 14 }); }
     }
   }
   info.lock = t === 'combat' && info.enemies.length >= 2 && R() < 0.5;
   if (t !== 'boss' && t !== 'safe') for (let k = 0, n = ri(R, 0, 3); k < n; k++) { const x = groundSpot(); if (x !== null) info.pots.push({ x: x * TS + 8 + ri(R, -3, 3), y: FLY, potion: R() < 0.1 }); }
-  if (t === 'chest') { info.altar = true; info.chests.push({ x: cx * TS + 40, y: FLY, rare: true, altar: true, coins: ri(R, 4, 8) + f, item: 'up' }); }
+  if (t === 'chest') { info.altar = true; info.chests.push({ x: cx * TS + 8, y: FLY, rare: true, altar: true, coins: 0, item: 'up' }); }
   if (t === 'safe') {
     info.heal = { x: (cx + 4) * TS, y: FLY };
     const spots = shuffle(R, [4, 7, cx - 4, cx + 7, cx + 9]).slice(0, ri(R, 2, 3));
     spots.forEach(x => info.npcs.push({ x: x * TS + 8, y: FLY, line: ri(R, 0, 99) }));
   }
+  // Échelles et plateformes mobiles (quelques salles seulement)
+  info.ladders = []; info.movers = [];
+  if (ex.U !== undefined && (t === 'combat' || t === 'chest' || t === 'safe') && R() < 0.55) {
+    for (let y = 1; y < 9; y++) for (let x = cx - 5; x <= cx + 2; x++) if (g[y][x] === 2) g[y][x] = -1;
+    info.ladders.push({ x: cx * TS, top: -40, bot: FLY });
+  } else if (t === 'combat' && R() < 0.35) {
+    // échelle vers une corniche
+    for (let y = 7; y <= 8; y++) {
+      const xs = []; for (let x = 6; x < w - 6; x++) if (g[y][x] === 2 && g[y - 1][x] === -1) xs.push(x);
+      if (xs.length) { const x = xs[Math.floor(xs.length / 2)]; let ok = true; for (let yy = y + 1; yy < FL; yy++) if (g[yy][x] !== -1) ok = false; if (ok) { info.ladders.push({ x: x * TS + 8, top: y * TS, bot: FLY }); break; } }
+    }
+  }
+  if (t === 'combat' && R() < 0.3) {
+    const horiz = R() < 0.6, y = horiz ? ri(R, 6, 8) : 0;
+    if (horiz) {
+      const x0 = ri(R, 5, 8), x1 = x0 + ri(R, 6, 9);
+      for (let yy = y - 1; yy <= y + 1; yy++) for (let x = x0 - 1; x <= x1 + 3; x++) if (g[yy] && g[yy][x] === 2) g[yy][x] = -1;
+      info.movers.push({ axis: 'x', x: x0 * TS, y: y * TS, a: x0 * TS, b: x1 * TS, len: 3, ph: R() });
+    } else {
+      const x = ri(R, 7, w - 10);
+      for (let yy = 3; yy < FL; yy++) for (let xx = x - 1; xx <= x + 3; xx++) if (g[yy][xx] === 2) g[yy][xx] = -1;
+      info.movers.push({ axis: 'y', x: x * TS, y: 9 * TS, a: 4 * TS, b: 10 * TS, len: 3, ph: R() });
+    }
+  }
+  // Petits coffres à pièces : rares et peu généreux
+  if (t === 'combat' && R() < 0.15) { const x = groundSpot(); if (x !== null) info.chests.push({ x: x * TS + 8, y: FLY, small: true, coins: ri(R, 2, 4) + Math.floor(f / 3) }); }
+  // Contenu de la salle secrète
+  if (t === 'secret') {
+    if (room.skill) { info.altar = true; info.chests.push({ x: cx * TS + 8, y: FLY, rare: true, altar: true, coins: 0, item: 'up' }); }
+    else for (let i = 0; i < 6 + f; i++) info.decor.push({ coinPile: true, x: (cx - 3) * TS + R() * 6 * TS, y: FLY - 8 });
+    info.potion = { x: (room.ex.L !== undefined ? w - 4 : 4) * TS, y: FLY };
+  }
+  // Décor varié : chaque salle reçoit un ou deux thèmes
+  const themes = shuffle(R, ['vines', 'webs', 'banners', 'bones', 'candles', 'roots', 'cracks']).slice(0, t === 'boss' ? 1 : ri(R, 1, 2));
+  info.themes = themes;
+  if (themes.includes('vines')) for (let i = 0, n = ri(R, 3, 6); i < n; i++) { const x = ri(R, 1, w - 2); if (g[1][x] === -1 || g[0][x] === 0) info.decor.push({ k: 'vine', x: x * TS + ri(R, 2, 12), y: TS, len: ri(R, 30, 110), sway: R() }); }
+  if (themes.includes('vines')) for (const side of [0, w - 1]) if (R() < 0.7) info.decor.push({ k: 'wallvine', x: side === 0 ? TS : (w - 1) * TS, y: ri(R, 2, 5) * TS, len: ri(R, 50, 120), flip: side !== 0 });
+  if (themes.includes('webs')) { info.decor.push({ k: 'web', x: TS, y: TS, flip: false }); if (R() < 0.8) info.decor.push({ k: 'web', x: (w - 1) * TS, y: TS, flip: true }); }
+  if (themes.includes('banners')) for (let i = 0, n = ri(R, 2, 3); i < n; i++) info.decor.push({ k: 'banner', x: ri(R, 3, w - 4) * TS + 8, y: ri(R, 2, 3) * TS, v: ri(R, 0, 1) });
+  if (themes.includes('bones')) for (let i = 0, n = ri(R, 2, 4); i < n; i++) { const x = ri(R, 2, w - 3); if (g[FL - 1][x] === -1 && g[FL][x] !== -1) info.decor.push({ k: 'bones', x: x * TS + 8, y: FLY }); }
+  if (themes.includes('candles')) for (let i = 0, n = ri(R, 2, 4); i < n; i++) { const x = ri(R, 2, w - 3); if (g[FL - 1][x] === -1 && g[FL][x] !== -1) info.decor.push({ k: 'candles', x: x * TS + 8, y: FLY }); }
+  if (themes.includes('roots')) for (let i = 0, n = ri(R, 2, 4); i < n; i++) info.decor.push({ k: 'roots', x: ri(R, 2, w - 3) * TS, y: TS, flip: R() < 0.5 });
+  if (themes.includes('cracks')) for (let i = 0, n = ri(R, 3, 5); i < n; i++) info.decor.push({ k: 'bgcrack', x: ri(R, 2, w - 3) * TS, y: ri(R, 2, 9) * TS, flip: R() < 0.5 });
+  if (t === 'chest' || (t === 'secret' && room.skill)) info.golden = true;
   for (let x = 3; x < w - 3; x += ri(R, 5, 7)) if (g[6][x] === -1) info.torches.push({ x: x * TS + 8, y: 6 * TS });
   for (let i = 0; i < 2; i++) info.decor.push({ k: 'window', x: ri(R, 2, w - 3) * TS, y: ri(R, 2, 3) * TS });
   for (let i = 0; i < 3; i++) info.decor.push({ k: 'chain', x: ri(R, 2, w - 3) * TS + 6, y: TS, len: ri(R, 20, 60) });

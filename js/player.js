@@ -55,6 +55,25 @@ const PlayerMixin = {
     if (onG) { st.coy = 0.1; st.jumps = st.maxJumps; st.airRoll = true; }
     if (c.pressed('jump')) st.buf = 0.13;
     const dir = (c.cur.right ? 1 : 0) - (c.cur.left ? 1 : 0);
+    // échelles : saut/haut pour monter, bas pour descendre, gauche/droite pour lâcher
+    if (!st.climb && this.ladderAt && st.rolling <= 0) {
+      const l = this.ladderAt();
+      if (l && ((c.cur.jump && !onG && b.velocity.y > -60) || (c.cur.down && onG && b.bottom <= l.top + 3 && l.top > 0))) this.grabLadder(l);
+    }
+    if (st.climb) {
+      const l = st.climb; st.drop = 0.1; st.buf = 0;
+      const vy = (c.cur.jump || c.cur.up) ? -78 : c.cur.down ? 90 : 0;
+      p.x = Phaser.Math.Linear(p.x, l.x, 0.4); p.setVelocity(0, vy);
+      st.anim += Math.abs(vy) * dt * 0.12; p.setTexture(Math.floor(st.anim) % 2 ? 'k_jump' : 'k_fall'); p.setFlipX(Math.floor(st.anim) % 2 === 0);
+      const leave = dir !== 0 && c.pressed(dir > 0 ? 'right' : 'left');
+      if (leave || (onG && vy > 0) || b.top > l.bot || (l.top > 0 && b.bottom < l.top - 1)) {
+        st.climb = null; b.setAllowGravity(true);
+        if (l.top > 0 && b.bottom < l.top + 2) { p.y -= 2; p.setVelocityY(-60); }
+        if (leave) { p.setVelocity(dir * 110, -120); st.face = dir; }
+      }
+      this.pglow.setPosition(p.x, p.y);
+      return;
+    }
     if (st.rolling > 0) {
       st.rolling -= dt;
       p.setVelocityX(st.face * 215);
@@ -119,6 +138,11 @@ const PlayerMixin = {
     p.setFlipX(st.face < 0);
     p.setAlpha(st.inv > 0 && st.rolling <= 0 ? (Math.floor(this.time.now / 60) % 2 ? 0.35 : 1) : 1);
     this.pglow.setPosition(p.x, p.y);
+  },
+  grabLadder(l) {
+    if (!l) return; const st = this.ps, p = this.player;
+    st.climb = l; st.atk = 0; st.rolling = 0; p.angle = 0; this.slash.setVisible(false); this.slash2.setVisible(false);
+    p.body.setAllowGravity(false); p.setVelocity(0, 0); st.jumps = st.maxJumps; st.airRoll = true;
   },
   startAttack(down) {
     const st = this.ps, p = this.player;
