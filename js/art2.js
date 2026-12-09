@@ -29,6 +29,18 @@ class Pix {
 }
 
 // ---------- Bestiaire ----------
+// lumière de lune sur les bords hauts/gauches + ombre sur les bords bas/droits : donne du volume
+function mixHex(a, b, k) { const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16); const c = [16, 8, 0].map(s => Math.round(((pa >> s) & 255) * (1 - k) + ((pb >> s) & 255) * k)); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); }
+function moonRim(P) {
+  const b = P.a.slice(), W = P.w, H = P.h, at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? null : b[y * W + x];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const c = at(x, y); if (!c || c[0] !== '#' || c.length !== 7) continue;
+    if (/^#ff3b3b|^#ff8a|^#ffe9a8|^#f2f5ff/i.test(c)) continue;
+    if (!at(x, y - 1) || !at(x - 1, y)) P.p(x, y, mixHex(c, '#c8f0ff', 0.38));
+    else if (!at(x, y + 1) || !at(x + 1, y)) P.p(x, y, mixHex(c, '#0b0a14', 0.35));
+  }
+  return P;
+}
 function artRat(f) {
   const P = new Pix(22, 12), fur = '#5b4a5e', dark = '#3e3142', hi = '#7b6680', belly = '#8a7280', pink = '#d98a9a';
   // queue
@@ -42,7 +54,7 @@ function artRat(f) {
   P.e(17, 6, 3, 2.4, fur); P.p(20, 7, fur).p(21, 7, pink);
   P.e(16, 3, 1.3, 1.3, pink); P.p(16, 2, dark);
   P.p(18, 5, '#ff3b3b'); P.p(19, 8, '#ffe9a8'); P.p(20, 8, '#ffe9a8');
-  return P.outline();
+  return moonRim(P).outline();
 }
 function artBat(f) {
   const P = new Pix(24, 16), mem = '#5c2f6e', bone = '#2a1838', body = '#3a2a52', hi = '#6a4c8a';
@@ -54,14 +66,14 @@ function artBat(f) {
   P.e(12, 8, 2.5, 3.2, body); P.p(12, 9, hi).p(11, 10, hi);
   P.e(12, 5, 2.2, 2, body); P.p(10, 2, body).p(10, 3, body).p(14, 2, body).p(14, 3, body).p(10, 2, '#ff8aa0').p(14, 2, '#ff8aa0');
   P.p(11, 5, '#ff3b3b').p(13, 5, '#ff3b3b'); P.p(11, 7, '#f2f5ff').p(13, 7, '#f2f5ff');
-  return P.outline();
+  return moonRim(P).outline();
 }
 function artBatHang() {
   const P = new Pix(24, 16), mem = '#4a2558', body = '#3a2a52';
   P.p(11, 0, '#2a1838').p(13, 0, '#2a1838');
   P.e(12, 6, 3.5, 5, mem); P.l(9, 2, 10, 10, '#2a1838'); P.l(15, 2, 14, 10, '#2a1838');
   P.e(12, 11, 2.2, 2, body); P.p(11, 11, '#ff3b3b').p(13, 11, '#ff3b3b');
-  return P.outline();
+  return moonRim(P).outline();
 }
 function artSkel(f) {
   // 24 x 22, corps centré sur x = 12
@@ -84,7 +96,7 @@ function artSkel(f) {
   P.e(12, 4, 3.2, 3.2, bone); P.r(10, 7, 5, 1, sh); P.p(11, 8, sh).p(13, 8, sh);
   P.p(11, 4, '#0b0a14').p(13, 4, '#0b0a14').p(11, 4, '#ff4a3a').p(13, 4, '#ff4a3a'); P.p(12, 6, dk);
   P.r(9, 1, 7, 1, rag); P.p(9, 2, rag).p(15, 2, rag);
-  return P.outline();
+  return moonRim(P).outline();
 }
 function artFou(f) {
   const P = new Pix(22, 18), skin = '#d8c0a8', skin2 = '#a88a74', cloth = '#8a7a6a', stripe = '#4a3f3a', iron = '#6d7396';
@@ -97,7 +109,7 @@ function artFou(f) {
   for (let x = 8; x <= 14; x++) P.p(x, 2 - (x % 2), '#5a4a5a'); P.p(8, 3, '#5a4a5a').p(14, 3, '#5a4a5a');
   P.p(10, 5, '#ff3b3b').p(12, 5, '#ff3b3b'); P.l(10, 7, 12, 7, '#0b0a14'); P.p(11, 7, '#f2f5ff');
   P.r(9, 8, 5, 1, iron); P.l(13, 8, 15, 9, '#9aa2c4'); P.p(16, 10, '#9aa2c4');
-  return P.outline();
+  return moonRim(P).outline();
 }
 function artLant(f) {
   const P = new Pix(20, 24), robe = '#3d3060', robe2 = '#2a2140', hood = '#2a2440';
@@ -107,7 +119,7 @@ function artLant(f) {
   P.e(9, 6, 4, 4.5, hood); P.e(9, 7, 2.6, 2.6, '#0b0a14'); P.p(8, 7, '#6ff7d0').p(10, 7, '#6ff7d0');
   P.l(13, 10, 15, 12, '#4d5277'); P.p(16, 12, '#7a4a2a');
   P.r(15, 13, 4, 5, '#7a4a2a'); P.r(16, 14, 2, 3, f ? '#c9fff0' : '#6ff7d0'); P.p(16, 18, '#7a4a2a').p(17, 18, '#7a4a2a');
-  return P.outline();
+  return moonRim(P).outline();
 }
 function artGarg(f) {
   const P = new Pix(24, 18), st = '#6d7396', st2 = '#4d5277', hi = '#9aa2c4';
@@ -119,7 +131,7 @@ function artGarg(f) {
   P.p(11, 5, f ? '#ff3b3b' : '#8a4050').p(13, 5, f ? '#ff3b3b' : '#8a4050'); P.p(12, 7, '#f2f5ff');
   P.l(10, 13, 9, 16, st2); P.l(14, 13, 15, 16, st2);
   P.l(15, 12, 18, 14 + (f ? 1 : 0), st2);
-  return P.outline();
+  return moonRim(P).outline();
 }
 
 // ---------- Icônes des pouvoirs (16 x 16) ----------
@@ -144,6 +156,7 @@ function iconPix(id) { const P = new Pix(16, 16); (ICONS[id] || ICONS.force)(P);
 
 // ---------- Décors ----------
 function makeArt2(scene) {
+  makeBossArt(scene);
   // ennemis
   artRat(0).tex(scene, 'rat1'); artRat(1).tex(scene, 'rat2');
   artBat(0).tex(scene, 'bat1'); artBat(2).tex(scene, 'bat2'); artBat(1).tex(scene, 'bat3'); artBatHang().tex(scene, 'batHang');

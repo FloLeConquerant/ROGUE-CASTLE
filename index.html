@@ -32,6 +32,8 @@ body.touch #touch{display:block}
 #touch .a{right:calc(154px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:68px;height:68px}
 #touch .x{right:calc(230px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:60px;height:60px;font-size:12px;opacity:.6}
 #touch .x.ready{opacity:1;background:rgba(255,179,71,.45);border-color:#ffb347;color:#fff}
+#touch .u{left:calc(49px + env(safe-area-inset-left));bottom:calc(88px + env(safe-area-inset-bottom));display:none;border-color:#ffb347;background:rgba(255,179,71,.3)}
+body.ladder #touch .u{display:block}
 #touch .p{left:50%;margin-left:-22px;top:calc(8px + env(safe-area-inset-top));width:44px;height:44px;border-radius:10px;font-size:13px}
 body.nopause #touch .p{display:none}
 body.touch::before{content:'Tourne ton téléphone pour jouer en grand';position:fixed;top:calc(70px + env(safe-area-inset-top));left:0;right:0;text-align:center;color:#8f86b8;font-size:15px;display:none}
@@ -44,6 +46,7 @@ body.touch::before{content:'Tourne ton téléphone pour jouer en grand';position
 <div id="touch" aria-label="Commandes tactiles">
   <button class="l" data-k="left" aria-label="Gauche">◀</button>
   <button class="r" data-k="right" aria-label="Droite">▶</button>
+  <button class="u" data-k="up" aria-label="Grimper">▲</button>
   <button class="d" data-k="down" aria-label="Bas">▼</button>
   <button class="a" data-k="attack">Épée</button>
   <button class="j" data-k="jump">Saut</button>
@@ -54,11 +57,13 @@ body.touch::before{content:'Tourne ton téléphone pour jouer en grand';position
 <script src="js/phaser.min.js"></script>
 <script src="js/sprites.js"></script>
 <script src="js/art2.js"></script>
+<script src="js/bosses.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/world.js"></script>
 <script src="js/meta.js"></script>
 <script src="js/player.js"></script>
 <script src="js/game.js"></script>
+<script src="js/intro.js"></script>
 <script src="js/scenes.js"></script>
 </body>
 </html>

@@ -2,12 +2,15 @@
 'use strict';
 const MAX_FLOOR = 10; // prototype : les Cachots, étages 1 à 10
 
+// lueur des yeux dans le noir (décalage depuis le centre du sprite, sprite tourné vers la droite)
+const EYE = { rat: [7, -1], skel: [1, -7], fou: [2, -5], garg: [3, -3], bat: [0, -3] };
 class GameScene extends Phaser.Scene {
   constructor() { super('Game'); }
   create() {
     // la scène est réutilisée d'une salle à l'autre : on oublie tout ce qui appartenait à la salle précédente
     // (sinon le marchand, l'escalier ou les PNJ restaient « actifs » à leur ancienne place)
-    Object.assign(this, { shop: null, merchantX: null, stairs: null, potionPick: null, npcs: null, minions: null, cardOn: false, barsImgs: [], stopping: false, ladders: [], movers: [], orbs: null, gold: false, boss: null, locked: false, combo: 0, comboT: 0 });
+    document.body.classList.remove('ladder');
+    Object.assign(this, { doorX: null, gate: null, ladShown: false, shop: null, merchantX: null, stairs: null, potionPick: null, npcs: null, minions: null, cardOn: false, barsImgs: [], stopping: false, ladders: [], movers: [], orbs: null, gold: false, boss: null, locked: false, combo: 0, comboT: 0 });
     this.ctl = new Ctl(this); this.ctl.prime();
     const run = this.run = Save.data.run;
     this.fl = genFloor(run.seed, run.floor);
@@ -37,7 +40,9 @@ class GameScene extends Phaser.Scene {
       else if (d.k === 'skull') this.add.image(d.x, d.y, 'skull').setDepth(11);
       else this.addDecor(d);
     });
+    const bossWait = this.room.type === 'boss' && !rs.h;
     info.torches.forEach(t => {
+      if (bossWait) return; // dans l'antre du boss, ce sont ses braseros qui s'allument à ton arrivée
       this.add.image(t.x, t.y, 'torch').setDepth(4);
       const fl = this.add.image(t.x - 0.5, t.y - 4, 'flame').setDepth(5);
       const gl = this.add.image(t.x, t.y - 4, 'glow').setTint(0xff9a3a).setAlpha(0.45).setScale(1.7).setBlendMode('ADD').setDepth(25);
@@ -58,12 +63,13 @@ class GameScene extends Phaser.Scene {
     this.hazards = this.physics.add.group({ allowGravity: false });
     this.breaks = this.physics.add.staticGroup();
     this.chests = [];
+    this.dustFx = this.add.particles(0, 0, 'px', { speed: { min: 10, max: 70 }, angle: { min: 195, max: 345 }, lifespan: 550, scale: { start: 1.3, end: 0 }, tint: [0x8178b0, 0x5d567c], gravityY: 90, emitting: false }).setDepth(20);
     this.fx = this.add.particles(0, 0, 'px', { speed: { min: 30, max: 120 }, lifespan: 450, scale: { start: 1, end: 0 }, gravityY: 200, emitting: false }).setDepth(30);
     // joueur
     const entry = run.entry || 'start', cx = info.cx;
     const sy = FLY - 14;
     const ex0 = Phaser.Math.Clamp(run.entryX || cx * TS, (cx - 2) * TS + 7, (cx + 2) * TS - 7);
-    const spawn = { L: [24, sy], R: [W - 24, sy], U: [ex0, 22], D: [ex0, FLY + 30] }[entry] || [44, sy];
+    const spawn = { L: [24, sy], R: [W - 24, sy], U: [ex0, 22], D: [ex0, FLY + 30], door: [42, sy] }[entry] || [44, sy];
     this.initPlayer(spawn[0], spawn[1]);
     if (entry === 'D') { this.player.setVelocityY(-340); this.ps.drop = 0; }
     this.ps.face = entry === 'R' ? -1 : 1;
@@ -132,6 +138,13 @@ class GameScene extends Phaser.Scene {
     }
     this.game.events.emit('hush'); this.game.events.emit('uncard');
     if (this.room.type === 'start') this.makeMerchant();
+    // la grande porte par laquelle on est entré (premier étage) : on peut ressortir devant le château
+    if (this.room.type === 'start' && run.floor === 1) {
+      this.doorX = 42;
+      this.add.image(this.doorX, FLY + 4, 'glow').setTint(0x7f8aff).setAlpha(0.18).setScale(2.4, 1.4).setBlendMode('ADD').setDepth(3);
+      this.gate = this.add.image(this.doorX, FLY, entry === 'door' ? 'gateOpen' : 'gate').setOrigin(0.5, 1).setDepth(3);
+      if (entry === 'door') this.time.delayedCall(450, () => { if (this.gate.active) { this.gate.setTexture('gate'); Snd.sfx('door_big'); this.cameras.main.shake(120, 0.003); } });
+    }
     // ennemis
     this.spawnPt = { x: spawn[0], y: spawn[1] }; this.grace = 0.9; this.roomHadEnemies = false;
     info.enemies.forEach((d, i) => { if (!rs.k.includes(i)) { this.spawnEnemy(this.safeSpot(d), i); this.roomHadEnemies = true; } });
@@ -164,8 +177,9 @@ class GameScene extends Phaser.Scene {
     // UI, musique, bannière
     if (!this.scene.isActive('UI')) this.scene.launch('UI');
     const t = this.room.type;
-    Snd.play(t === 'boss' && !rs.h ? (this.fl.bossKind === 'geolier' ? 'mega' : 'boss') : t === 'safe' ? 'safe' : 'floor', run.floor);
-    if (run.room === 0 && entry === 'start') this.time.delayedCall(250, () => this.game.events.emit('banner', 'Les Cachots', 'Étage ' + run.floor));
+    if (t === 'boss' && !rs.h) Snd.stop();
+    else Snd.play(this.gold ? 'treasure' : t === 'safe' ? 'safe' : 'floor', run.floor);
+    if (run.room === 0 && (entry === 'start' || entry === 'door')) this.time.delayedCall(250, () => this.game.events.emit('banner', 'Les Cachots', 'Étage ' + run.floor));
     cam.fadeIn(160, 0, 0, 0);
     Save.save();
   }
@@ -177,7 +191,9 @@ class GameScene extends Phaser.Scene {
     const e = this.physics.add.sprite(d.x, d.y, key).setDepth(19).setScale(CHAR_SCALE);
     this.enemies.add(e);
     e.shadow = this.add.image(d.x, FLY, 'shadow').setDepth(9).setScale(0.8);
-    e.once('destroy', () => ['shadow', 'glow', 'aura'].forEach(k => e[k] && e[k].active && e[k].destroy()));
+    if (EYE[d.kind]) e.eye = this.add.image(d.x, d.y, 'glow').setTint(d.elite ? 0xd070ff : 0xff3b3b).setScale(0.2).setBlendMode('ADD').setDepth(20);
+    if (d.kind === 'skel' && !d.noRise) { e.setScale(CHAR_SCALE, 0.05); this.tweens.add({ targets: e, scaleY: CHAR_SCALE * (d.elite ? 1.2 : 1), duration: 520, delay: 150 + Math.random() * 250, ease: 'Back.Out', onStart: () => { Snd.sfx('skel_rattle'); if (this.dustFx) this.dustFx.explode(6, e.x, FLY - 2); } }); }
+    e.once('destroy', () => ['shadow', 'glow', 'aura', 'eye'].forEach(k => e[k] && e[k].active && e[k].destroy()));
     e.kind = d.kind; e.idx = idx; e.t = Math.random(); e.kb = 0; e.cd = 0;
     if (d.kind === 'rat') { e.body.setSize(14, 7).setOffset(4, 5); e.hp = 2 * hs; e.spd = 36 + f * 3; e.dir = Math.random() < 0.5 ? -1 : 1; e.label = 'un rat géant'; e.coins = 2; }
     if (d.kind === 'bat') { e.body.setAllowGravity(false); e.body.setSize(10, 8).setOffset(7, 4); e.hp = 1 * hs; e.state = 'hang'; e.label = 'une chauve-souris vampire'; e.coins = 1; }
@@ -187,7 +203,7 @@ class GameScene extends Phaser.Scene {
     if (d.kind === 'garg') { e.body.setAllowGravity(false); e.body.setSize(10, 10).setOffset(7, 4); e.hp = 3 * hs; e.state = 'perch'; e.y0 = d.y; e.label = 'une gargouille'; e.coins = 3; }
     if (e.preFX) e.preFX.addGlow(d.elite ? 0xd070ff : 0xff3b5a, d.elite ? 2 : 0.8, 0, false, 0.1, 4);
     if (d.elite) { e.hp *= 2.5; e.coins *= 3; e.setScale(CHAR_SCALE * 1.2); e.elite = true; e.label += ' d\'élite'; e.aura = this.add.image(d.x, d.y, 'glow').setTint(0xb05cff).setAlpha(0.35).setBlendMode('ADD').setDepth(18); }
-    return e;
+    e.bs = e.scaleX; return e;
   }
   spawnGolden(x) {
     const e = this.spawnEnemy({ kind: 'rat', x, y: FLY - 10 }, undefined);
@@ -217,6 +233,16 @@ class GameScene extends Phaser.Scene {
       if (b.blocked.down) e.setVelocityY(-230);
     }
     e.setVelocityX(e.dir * e.spd); e.setFlipX(e.dir < 0).setTexture(Math.floor(e.t * 14) % 2 ? 'rat1' : 'rat2');
+  }
+  // éclats du sprite quand un ennemi meurt
+  shatter(e) {
+    const key = e.texture.key, fw = e.frame.width, fh = e.frame.height, sc = e.scaleX;
+    for (let i = 0; i < 4; i++) {
+      const qx = i % 2, qy = i >> 1, im = this.add.image(e.x, e.y, key).setScale(sc).setFlipX(e.flipX).setCrop(qx * fw / 2, qy * fh / 2, fw / 2, fh / 2).setDepth(30).setTintFill(0xffffff);
+      this.time.delayedCall(70, () => im.active && im.clearTint().setTint(0xb0a8d0));
+      const dx = (qx ? 1 : -1) * (e.flipX ? -1 : 1) * Phaser.Math.Between(20, 50), dy = -Phaser.Math.Between(30, 70);
+      this.tweens.add({ targets: im, x: e.x + dx, y: e.y + dy, angle: Phaser.Math.Between(-300, 300), duration: 380, ease: 'Quad.Out', onComplete: () => this.tweens.add({ targets: im, y: Math.min(FLY + 4, im.y + 80), alpha: 0, duration: 450, ease: 'Quad.In', onComplete: () => im.destroy() }) });
+    }
   }
   // Les ennemis n'apparaissent jamais à côté du héros
   safeSpot(d) {
@@ -257,6 +283,9 @@ class GameScene extends Phaser.Scene {
       if (this.grace > 0) { if (e.body.allowGravity) e.setVelocityX(0); else e.setVelocity(0, 0); return; }
       const dx = p.x - e.x, dy = p.y - e.y, adx = Math.abs(dx), b = e.body;
       if (e.golden) { this.updateGolden(e, dt); return; }
+      e.amb = (e.amb === undefined ? 1 + Math.random() * 3 : e.amb) - dt;
+      if (e.amb <= 0) { e.amb = 2.5 + Math.random() * 4; if (adx < 240 && !this.dead) { const a = { rat: Math.random() < 0.5 ? 'rat_squeak' : 'rat_chitter', bat: e.state === 'fly' ? 'bat_flap' : null, skel: 'skel_rattle', fou: Math.random() < 0.4 ? 'fou_laugh' : null, lant: 'lant_hum', garg: null }[e.kind]; if (a) Snd.sfx(a); } }
+      if (e.kind === 'skel' && e.state === 'walk' && Math.abs(b.velocity.x) > 10) { e.stepT = (e.stepT || 0) - dt; if (e.stepT <= 0) { e.stepT = 0.32; if (adx < 200) Snd.sfx('skel_step'); } }
       if (e.kind === 'rat') {
         if (e.kb <= 0) {
           this.patrol(e);
@@ -266,7 +295,7 @@ class GameScene extends Phaser.Scene {
         }
         e.setFlipX(e.dir < 0).setTexture(Math.floor(e.t * 9) % 2 ? 'rat1' : 'rat2');
       } else if (e.kind === 'bat') {
-        if (e.state === 'hang') { if (adx < 130 && dy < 160 && dy > -10) e.state = 'fly'; }
+        if (e.state === 'hang') { if (adx < 130 && dy < 160 && dy > -10) { e.state = 'fly'; Snd.sfx('bat_screech'); } }
         else {
           const ty = p.y - 4 + Math.sin(e.t * 3) * 16, a = Math.atan2(ty - e.y, p.x - e.x), sp = 46 + f * 3;
           if (e.kb <= 0) e.setVelocity(Math.cos(a) * sp, Math.sin(a) * sp);
@@ -283,7 +312,7 @@ class GameScene extends Phaser.Scene {
             e.setVelocityX(dir * (chase ? 44 + f * 2 : 24));
             if (dir) e.setFlipX(dir < 0);
             e.setTexture(dir ? ['skel1', 'skel2', 'skel3', 'skel2'][Math.floor(e.t * 7) % 4] : 'skel2');
-            if (chase && adx < 26 && e.cd <= 0) { e.state = 'wind'; e.st = Math.max(0.35, 0.55 - f * 0.02); e.setVelocityX(0); e.setTint(0xff7070); e.face = Math.sign(dx) || 1; e.setFlipX(e.face < 0); }
+            if (chase && adx < 26 && e.cd <= 0) { Snd.sfx('skel_rattle'); e.state = 'wind'; e.st = Math.max(0.35, 0.55 - f * 0.02); e.setVelocityX(0); e.setTint(0xff7070); e.face = Math.sign(dx) || 1; e.setFlipX(e.face < 0); }
           }
         } else if (e.state === 'wind') {
           e.st -= dt; if (e.st <= 0) { e.state = 'atk'; e.st = 0.28; e.clearTint(); e.setTexture('skelAtk'); Snd.sfx('swing'); e.hitDone = false; }
@@ -297,9 +326,9 @@ class GameScene extends Phaser.Scene {
           if (e.kb <= 0) {
             this.patrol(e);
             e.setVelocityX(e.dir * 20); e.setFlipX(e.dir < 0); e.setTexture(Math.floor(e.t * 4) % 2 ? 'fou1' : 'fou2');
-            if (adx < 110 && Math.abs(dy) < 26 && e.cd <= 0 && !this.dead) { e.state = 'wind'; e.st = 0.5; e.face = Math.sign(dx) || 1; e.setFlipX(e.face < 0); e.setVelocityX(0); e.setTint(0xff7070); Snd.sfx('talk'); }
+            if (adx < 110 && Math.abs(dy) < 26 && e.cd <= 0 && !this.dead) { e.state = 'wind'; e.st = 0.5; e.face = Math.sign(dx) || 1; e.setFlipX(e.face < 0); e.setVelocityX(0); e.setTint(0xff7070); Snd.sfx('fou_laugh'); }
           }
-        } else if (e.state === 'wind') { e.st -= dt; e.x += Math.sin(e.t * 80) * 0.6; if (e.st <= 0) { e.state = 'lunge'; e.st = 0.45; e.clearTint(); e.setTexture('fouAtk'); e.setVelocity(e.face * 250, -120); Snd.sfx('swing'); } }
+        } else if (e.state === 'wind') { e.st -= dt; e.x += Math.sin(e.t * 80) * 0.6; if (e.st <= 0) { e.state = 'lunge'; e.st = 0.45; e.clearTint(); e.setTexture('fouAtk'); e.setVelocity(e.face * 250, -120); Snd.sfx('swing'); Snd.sfx('fou_scream'); } }
         else if (e.state === 'lunge') { e.st -= dt; if (e.st <= 0 || b.blocked.left || b.blocked.right) { e.state = 'stun'; e.st = 0.7; e.setVelocityX(0); e.setTexture('fou1'); } }
         else if (e.state === 'stun') { e.st -= dt; e.setVelocityX(0); if (e.st <= 0) { e.state = 'walk'; e.cd = 1.2; } }
       } else if (e.kind === 'lant') {
@@ -310,12 +339,12 @@ class GameScene extends Phaser.Scene {
         else if (e.state === 'charge') { e.st -= dt; if (e.st <= 0) { this.fireOrb(e); e.state = 'float'; e.cd = 2.4 - Math.min(1, f * 0.08); } }
       }
       else if (e.kind === 'garg') {
-        if (e.state === 'perch') { e.setTexture('garg0'); if (adx < 120 && dy > -20 && !this.dead) { e.state = 'hover'; e.cd = 1.2; Snd.sfx('roar'); } }
+        if (e.state === 'perch') { e.setTexture('garg0'); if (adx < 120 && dy > -20 && !this.dead) { e.state = 'hover'; e.cd = 1.2; Snd.sfx('garg_stone'); Snd.sfx('garg_screech'); } }
         else if (e.state === 'hover') {
           const tx = p.x - Math.sign(dx || 1) * 50, ty = Math.max(30, p.y - 70);
           if (e.kb <= 0) e.setVelocity((tx - e.x) * 1.8, (ty - e.y) * 1.8);
           e.setTexture(Math.floor(e.t * 8) % 2 ? 'garg1' : 'garg2'); e.setFlipX(dx < 0);
-          if (e.cd <= 0 && !this.dead) { e.state = 'tell'; e.st = 0.45; e.setVelocity(0, 0); e.setTint(0xff7070); }
+          if (e.cd <= 0 && !this.dead) { e.state = 'tell'; e.st = 0.45; e.setVelocity(0, 0); e.setTint(0xff7070); Snd.sfx('garg_screech'); }
         } else if (e.state === 'tell') {
           e.st -= dt; e.x += Math.sin(e.t * 70) * 0.5;
           if (e.st <= 0) { e.clearTint(); const a = Math.atan2(p.y - e.y, p.x - e.x); e.setVelocity(Math.cos(a) * 230, Math.sin(a) * 230); e.state = 'dive'; e.st = 0.7; e.setTexture('garg2'); Snd.sfx('swing'); }
@@ -324,6 +353,7 @@ class GameScene extends Phaser.Scene {
           if (e.st <= 0 || e.body.blocked.down || e.body.blocked.left || e.body.blocked.right) { e.state = 'hover'; e.cd = 1.8 - Math.min(0.6, f * 0.05); }
         }
       }
+      if (e.eye) { const o = EYE[e.kind]; e.eye.setPosition(e.x + (e.flipX ? -o[0] : o[0]) * e.scaleX, e.y + o[1] * e.scaleY).setAlpha(0.45 + Math.sin(e.t * 6) * 0.2); }
       if (e.shadow) { const fy = this.groundBelow(e.x, e.y); e.shadow.setPosition(e.x, fy).setVisible(fy - e.y < 80).setAlpha(Phaser.Math.Clamp(1 - (fy - e.y) / 90, 0.2, 1)); }
       if (e.glow) e.glow.setPosition(e.x, e.y);
       if (e.aura) e.aura.setPosition(e.x, e.y);
@@ -336,7 +366,7 @@ class GameScene extends Phaser.Scene {
     this.hazards.add(o); o.body.setAllowGravity(false); o.setVelocity(Math.cos(a) * 95, Math.sin(a) * 95);
     o.hurts = true; o.label = e.label; o.isOrb = true; o.born = this.time.now;
     o.g = this.add.image(e.x, e.y, 'glow').setTint(0x3ee0b0).setAlpha(0.5).setScale(0.6).setBlendMode('ADD').setDepth(20);
-    Snd.sfx('throw');
+    Snd.sfx('lant_shoot');
   }
   lockRoom() {
     if (this.dead || this.leaving || this.locked) return;
@@ -363,11 +393,13 @@ class GameScene extends Phaser.Scene {
     this.time.delayedCall(70, () => { if (e.active) { e.clearTint(); if (e.state === 'wind') e.setTint(0xff7070); } });
     if (!e.boss) { e.setVelocity(dir * knock, e.body.allowGravity ? (knock > 200 ? -140 : -60) : 0); e.kb = knock > 200 ? 0.45 : 0.18; if (e.state === 'lunge') { e.state = 'stun'; e.st = 0.6; } if (e.kind === 'bat') e.state = 'fly'; if (e.state === 'wind') { e.state = 'walk'; e.cd = 0.4; } }
     this.fx.explode(5, e.x, e.y);
-    Snd.sfx('hit'); this.hitStop(e.boss ? 35 : 55); this.cameras.main.shake(70, 0.004);
+    if (!e.boss) { const bs = e.bs || e.scaleX; e.bs = bs; this.tweens.killTweensOf(e); this.tweens.add({ targets: e, scaleX: bs * 1.3, scaleY: bs * 0.75, duration: 60, yoyo: true, onComplete: () => e.active && e.setScale(bs) }); }
+    Snd.sfx('hit'); if (!e.boss && e.hp > 0) { const hs = { rat: 'rat_squeak', bat: 'bat_screech', skel: 'skel_rattle', fou: 'fou_scream', lant: 'lant_hum', garg: 'garg_stone' }[e.kind]; if (hs) Snd.sfx(hs); } this.hitStop(e.boss ? 35 : 55); this.cameras.main.shake(70, 0.004);
     const n = this.add.text(e.x + Phaser.Math.Between(-6, 6), e.y - 12, String(Math.max(1, Math.round(dmg * 10))) + (crit ? '!' : ''), { fontFamily: FONT, fontSize: crit ? '11px' : '8px', color: crit ? '#ff9a3a' : dmg >= 1.5 ? '#ffd76a' : '#ffffff', stroke: '#0b0a14', strokeThickness: 2 }).setOrigin(0.5).setResolution(4).setDepth(41);
     this.tweens.add({ targets: n, y: n.y - 16, alpha: 0, duration: 650, ease: 'Cubic.Out', onComplete: () => n.destroy() });
     if (crit) { this.cameras.main.shake(110, 0.007); Snd.sfx('crit'); this.tweens.add({ targets: n, scale: { from: 1.6, to: 1 }, duration: 200 }); }
-    if (e.boss) this.registry.set('boss', { name: e.bname, hp: Math.max(0, e.hp), max: e.maxhp });
+    if (e.boss && e.state === 'sleep') this.wakeBoss(e);
+    if (e.boss) { this.registry.set('boss', { name: e.bname, hp: Math.max(0, e.hp), max: e.maxhp }); Snd.sfx(e.kind === 'ratroi' ? 'rr_squeal' : e.kind === 'bourreau' ? 'bo_grunt' : 'ge_clank'); }
     if (e.hp <= 0) this.killEnemy(e);
   }
   killEnemy(e) {
@@ -375,13 +407,13 @@ class GameScene extends Phaser.Scene {
     if (e.idx !== undefined) this.rs.k.push(e.idx);
     if (!e.golden) { Save.data.kills++; Meta.add('kills'); }
     this.fx.explode(14, e.x, e.y);
-    Snd.sfx('kill');
+    Snd.sfx('kill'); if (!e.boss) { const ds = { rat: 'rat_die', bat: 'bat_die', skel: 'skel_die', fou: 'fou_die', lant: 'lant_die', garg: 'garg_die' }[e.kind]; if (ds) Snd.sfx(ds); }
     this.dropCoins(e.x, e.y - 4, e.coins || 1);
     if (e.elite && Math.random() < 0.15) this.dropSouls(e.x, e.y, 1);
     if (e.golden) { this.dropSouls(e.x, e.y, 1); Meta.add('golden'); this.game.events.emit('banner', 'Rat doré attrapé !', 'Une âme et une poignée d\'or'); if (e.glow) e.glow.destroy(); }
     if (e.crown) e.crown.destroy();
     for (let i = 0; i < 5; i++) { const w = this.add.image(e.x + Phaser.Math.Between(-6, 6), e.y, 'glow').setTint(0x6ff7d0).setScale(0.12).setBlendMode('ADD').setDepth(31); this.tweens.add({ targets: w, y: w.y - 30 - Math.random() * 20, x: w.x + Phaser.Math.Between(-10, 10), alpha: 0, duration: 700 + Math.random() * 400, onComplete: () => w.destroy() }); }
-    if (e.boss) this.bossDefeated(e);
+    if (e.boss) this.bossDefeated(e); else this.shatter(e);
     e.destroy();
     if (!e.boss && this.roomHadEnemies && !this.boss && this.enemies.getChildren().every(o => o.dead || !o.active || o === e || o.golden)) this.roomCleared();
   }
@@ -544,7 +576,7 @@ class GameScene extends Phaser.Scene {
     Save.save();
   }
   die(src) {
-    this.dead = true;
+    this.dead = true; document.body.classList.remove('ladder');
     const p = this.player; p.setTint(0xff4060); p.setVelocity(0, -220); p.body.checkCollision.none = false;
     Snd.stop(); Snd.sfx('die'); { const bt = document.querySelector('button.a'); if (bt) bt.textContent = 'Épée'; }
     const d = Save.data, floor = this.run.floor;
@@ -562,14 +594,58 @@ class GameScene extends Phaser.Scene {
     const fromL = this.room.ex.L !== undefined;
     const x = fromL ? this.W - 70 : 70;
     let e;
-    if (kind === 'geolier') { e = this.physics.add.sprite(x, 180, 'geolier'); this.enemies.add(e); e.setScale(3); e.body.setSize(14, 19).setOffset(5, 2); e.hp = 120; e.bname = 'Le Geôlier'; }
-    else if (kind === 'ratroi') { e = this.physics.add.sprite(x, 150, 'rat1'); this.enemies.add(e); e.setScale(3.2); e.body.setSize(16, 8).setOffset(3, 4); e.hp = 26 * hs; e.bname = 'Le Rat-Roi'; e.crown = this.add.image(x, 180, 'crown').setScale(2).setDepth(20); }
-    else { e = this.physics.add.sprite(x, 190, 'bourreau'); this.enemies.add(e); e.setScale(2.6); e.body.setSize(10, 13).setOffset(5, 2); e.hp = 30 * hs; e.bname = 'Le Bourreau'; }
+    // corps physique invisible ; l'apparence est un pantin articulé (bosses.js)
+    const mk = (w, h) => { const o = this.physics.add.sprite(x, FLY - h / 2 - 2, 'px').setVisible(false); this.enemies.add(o); o.body.setSize(w, h, true); return o; };
+    if (kind === 'geolier') { e = mk(40, 76); e.hp = 120; e.bname = 'Le Geôlier'; }
+    else if (kind === 'ratroi') { e = mk(54, 26); e.hp = 26 * hs; e.bname = 'Le Rat-Roi'; }
+    else { e = mk(22, 50); e.hp = 30 * hs; e.bname = 'Le Bourreau'; }
     e.setDepth(19); e.boss = true; e.kind = kind; e.maxhp = e.hp; e.state = 'intro'; e.st = 1.6; e.face = fromL ? -1 : 1; e.coins = 25 + f * 3; e.t = 0; e.kb = 0; e.cd = 0;
-    e.setFlipX(kind === 'ratroi' ? e.face < 0 : e.face > 0);
+    e.state = 'sleep'; e.st = 99;
     this.boss = e; this.minions = [];
+    e.rig = makeBossRig(this, e); e.rig.update(0.016);
+    e.once('destroy', () => e.rig.destroy(true));
+    this.bossEntrance(e);
+  }
+  // Entrée du boss : la salle est plongée dans le noir, les braseros s'allument de toi jusqu'à lui
+  bossEntrance(e) {
+    const W = this.W, from = this.spawnPt.x, bx = e.x, dir = Math.sign(bx - from) || 1;
+    e.harmless = true;
+    this.bossDark = this.add.rectangle(W / 2, this.H / 2, W, this.H, 0x05040a, 0.7).setDepth(34);
+    const xs = []; for (let x = from + dir * 34; dir > 0 ? x < bx - 46 : x > bx + 46; x += dir * 40) xs.push(x);
+    const big = [Phaser.Math.Clamp(bx - 40, 30, W - 30), Phaser.Math.Clamp(bx + 40, 30, W - 30)];
+    const braz = xs.map(x => ({ x, s: this.add.image(x, FLY, 'brazier').setOrigin(0.5, 1).setDepth(4) }));
+    const bigB = big.map(x => ({ x, big: true, s: this.add.image(x, FLY, 'brazierBig').setOrigin(0.5, 1).setDepth(4) }));
+    const ignite = (b) => {
+      if (b.lit) return; b.lit = true;
+      const y = FLY - (b.big ? 30 : 22), sc = b.big ? 2.4 : 1.6, col = b.big ? 0xff4a3a : 0xff9a3a;
+      const fl = this.add.image(b.x - 0.5, y, 'flame').setDepth(5).setOrigin(0.5, 1).setScale(0);
+      const gl = this.add.image(b.x, y - 4, 'glow').setTint(col).setAlpha(0).setScale(b.big ? 2.8 : 1.9).setBlendMode('ADD').setDepth(36);
+      this.tweens.add({ targets: fl, scale: sc, duration: 180, ease: 'Back.Out', onComplete: () => this.tweens.add({ targets: fl, scaleX: { from: sc * 0.85, to: sc * 1.15 }, scaleY: { from: sc * 0.9, to: sc * 1.25 }, duration: 120 + Math.random() * 100, yoyo: true, repeat: -1 }) });
+      this.tweens.add({ targets: gl, alpha: 0.55, duration: 200, onComplete: () => this.tweens.add({ targets: gl, alpha: { from: 0.4, to: 0.6 }, duration: 150 + Math.random() * 120, yoyo: true, repeat: -1 }) });
+      if (b.big) fl.setTint(0xff7060);
+      this.fx.emitParticleAt(b.x, y - 6, b.big ? 14 : 6);
+      Snd.sfx('torch');
+      if (this.bossDark) this.bossDark.alpha = Math.max(0.25, this.bossDark.alpha - (b.big ? 0.12 : 0.05));
+    };
+    this.bossLights = braz.concat(bigB);
+    let hb = 0; this.heartT = this.time.addEvent({ delay: 780, loop: true, callback: () => { if (++hb < 12 && e.state === 'sleep') Snd.sfx('heartbeat'); } });
+    braz.forEach((b, i) => this.time.delayedCall(700 + i * 300, () => e.state === 'sleep' && ignite(b)));
+    const tEnd = 700 + braz.length * 300 + 350;
+    this.time.delayedCall(tEnd, () => { if (e.state === 'sleep') { bigB.forEach(ignite); this.cameras.main.shake(260, 0.006); } });
+    this.time.delayedCall(tEnd + 700, () => this.wakeBoss(e));
+  }
+  wakeBoss(e) {
+    if (!e.active || e.state !== 'sleep') return;
+    (this.bossLights || []).forEach(b => { if (!b.lit) { b.lit = true; const fl = this.add.image(b.x, FLY - (b.big ? 30 : 22), 'flame').setOrigin(0.5, 1).setScale(b.big ? 2.4 : 1.6).setDepth(5); } });
+    if (this.heartT) this.heartT.remove();
+    e.harmless = false; e.state = 'intro'; e.st = 1.6;
+    const kind = e.kind, f = this.run.floor;
+    if (this.bossDark) { this.tweens.add({ targets: this.bossDark, alpha: 0, duration: 900, onComplete: () => this.bossDark && this.bossDark.destroy() }); }
+    this.cameras.main.flash(200, 255, 60, 40); this.cameras.main.shake(600, 0.008);
+    Snd.sfx(kind === 'ratroi' ? 'rr_screech' : kind === 'bourreau' ? 'bo_laugh' : 'ge_roar'); Snd.sfx('roar');
+    Snd.play(kind === 'geolier' ? 'mega' : 'boss', f);
     this.registry.set('boss', { name: e.bname, hp: e.hp, max: e.maxhp });
-    this.time.delayedCall(300, () => { Snd.sfx('roar'); this.cameras.main.shake(500, 0.006); this.game.events.emit('banner', e.bname, kind === 'geolier' ? 'Méga boss — Étage ' + f : 'Gardien de l\'étage ' + f); });
+    this.game.events.emit('banner', e.bname, kind === 'geolier' ? 'Méga boss — Étage ' + f : 'Gardien de l\'étage ' + f);
   }
   seal(on, hidden) {
     const ex = this.room.ex, w = this.info.w, cx = this.info.cx;
@@ -614,13 +690,15 @@ class GameScene extends Phaser.Scene {
     if (e.crown) e.crown.setPosition(e.x + (e.flipX ? -17 : 17), e.y - 22);
     e.st -= dt * sp;
     const onG = b.blocked.down;
+    if (e.rig) e.rig.update(dt);
+    if (e.state === 'sleep') { e.setVelocityX(0); return; }
     if (this.dead) { e.setVelocityX(0); return; }
     if (e.kind === 'ratroi') {
       switch (e.state) {
-        case 'intro': case 'idle': e.setVelocityX(0); this.faceTo(e); e.setTexture(Math.floor(e.t * 4) % 2 ? 'rat1' : 'rat2');
+        case 'intro': case 'idle': e.setVelocityX(0); this.faceTo(e);
           if (e.st <= 0) { const r = Math.random(); if (r < 0.45) { e.state = 'wind'; e.st = 0.55; this.tele(e, 0.55); Snd.sfx('roar'); } else if (r < 0.75) { e.state = 'leap'; e.st = 0.3; } else { e.state = 'summon'; e.st = 0.6; } } break;
         case 'wind': e.setVelocityX(-e.face * 20); if (e.st <= 0) { e.state = 'charge'; e.st = 3; } break;
-        case 'charge': e.setVelocityX(e.face * 230 * sp); e.setTexture(Math.floor(e.t * 14) % 2 ? 'rat1' : 'rat2');
+        case 'charge': e.setVelocityX(e.face * 230 * sp);
           if ((b.blocked.left && e.face < 0) || (b.blocked.right && e.face > 0) || e.st <= 0) { this.cameras.main.shake(250, 0.01); Snd.sfx('slam'); e.state = 'idle'; e.st = 1.0; if (ph2) { this.dropRock(p.x); this.dropRock(p.x + Phaser.Math.Between(-80, 80)); } } break;
         case 'leap': if (e.st <= 0 && onG && !e.air) { e.setVelocity(Phaser.Math.Clamp(dx * 1.4, -220, 220), -380); e.air = true; }
           else if (e.air && onG && b.velocity.y >= 0 && e.st < -0.2) { e.air = false; Snd.sfx('slam'); this.cameras.main.shake(200, 0.01); this.shock(e.x, -1); this.shock(e.x, 1); e.setVelocityX(0); e.state = 'idle'; e.st = 0.9; } break;
@@ -702,7 +780,7 @@ class GameScene extends Phaser.Scene {
     if (run.floor >= MAX_FLOOR) {
       d.wins++; d.tier = Math.max(d.tier, 2); d.justWon = true; d.best = Math.max(d.best, run.floor); d.run = null; Save.save();
       this.cameras.main.fadeOut(600, 0, 0, 0);
-      this.cameras.main.once('camerafadeoutcomplete', () => { this.scene.stop('UI'); this.scene.start('Victory'); });
+      document.body.classList.remove('ladder'); this.cameras.main.once('camerafadeoutcomplete', () => { this.scene.stop('UI'); this.scene.start('Victory'); });
       return;
     }
     run.floor++; run.room = 0; run.entry = 'start'; run.rooms = {}; run.floorHit = false;
@@ -837,6 +915,16 @@ class GameScene extends Phaser.Scene {
     this.cameras.main.fadeOut(120, 0, 0, 0);
     this.cameras.main.once('camerafadeoutcomplete', () => this.scene.restart());
   }
+  // ressortir devant le château : la partie reste en cours
+  exitCastle() {
+    if (this.leaving) return; this.leaving = true;
+    this.gate.setTexture('gateOpen'); Snd.sfx('door_big'); this.game.events.emit('hush'); this.game.events.emit('uncard');
+    document.body.classList.remove('ladder');
+    this.tweens.add({ targets: this.player, alpha: 0, duration: 500 });
+    this.physics.pause(); Save.data.run.entry = 'door'; Save.save();
+    this.cameras.main.fadeOut(600, 0, 0, 0);
+    this.cameras.main.once('camerafadeoutcomplete', () => { this.scene.stop('UI'); this.scene.start('Hub', { fromCastle: true }); });
+  }
   updateNpcs() {
     if (!this.npcs) return;
     const p = this.player;
@@ -879,12 +967,12 @@ class GameScene extends Phaser.Scene {
     let verb = null, act = null;
     if (!this.dead && !this.leaving) {
       if (this.stairs && Math.abs(p.x - this.stairs.x) < 16 && p.y > FLY - 40) { verb = 'Monter'; act = () => this.nextFloor(); }
+      if (!verb && this.doorX && Math.abs(p.x - this.doorX) < 18 && p.y > FLY - 40 && !this.locked) { verb = 'Sortir'; act = () => this.exitCastle(); }
       if (!verb && this.npcs) this.npcs.forEach((n, i) => { if (!verb && Math.abs(p.x - n.s.x) < 30) { verb = 'Parler'; act = () => this.talk(n, i); } });
       const it = this.shopItemNear && this.shopItemNear();
       if (it) { verb = 'Acheter'; act = () => this.buyItem(it); this.game.events.emit('card', { id: it.id, price: it.price, potion: it.id === 'potion', afford: Save.data.coins >= it.price }); this.cardOn = true; }
       else if (this.cardOn) { this.cardOn = false; this.game.events.emit('uncard'); }
       if (!verb && this.merchantX && Math.abs(p.x - this.merchantX) < 18) { verb = 'Parler'; act = () => this.game.events.emit('say', { name: 'Le Marchand', text: fill(pick(Math.random, LINES.merchantFloor.concat(LINES.merchant)), { f: this.run.floor }) }); }
-      if (!verb && !this.ps.climb && this.ladderAt()) { verb = 'Grimper'; act = () => this.grabLadder(this.ladderAt()); }
       if (!verb) this.chests.forEach(c => { if (!verb && !c.open && Math.abs(p.x - c.s.x) < 18 && Math.abs(p.y - c.s.y) < 24) { verb = 'Ouvrir'; act = () => this.openChest(c); } });
     }
     let soft = false;

@@ -300,7 +300,7 @@ class Ctl {
       roll: k.c.isDown || k.k.isDown || k.shift.isDown || bt(1) || bt(5) || bt(7) || !!Touch.roll,
       pause: k.esc.isDown || k.p.isDown || bt(9) || !!Touch.pause
     };
-    c.jump = k.up.isDown || k.space.isDown || bt(0) || bt(12) || !!Touch.jump || !!Touch.up;
+    c.jump = k.up.isDown || k.space.isDown || bt(0) || bt(12) || !!Touch.jump;
     c.confirm = k.enter.isDown || k.space.isDown || k.x.isDown || k.j.isDown || bt(0) || bt(2) || !!Touch.attack || !!Touch.jump;
     c.back = k.esc.isDown || bt(1) || bt(9) || !!Touch.pause;
     this.cur = c;

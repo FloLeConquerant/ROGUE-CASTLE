@@ -58,8 +58,9 @@ const PlayerMixin = {
     // échelles : saut/haut pour monter, bas pour descendre, gauche/droite pour lâcher
     if (!st.climb && this.ladderAt && st.rolling <= 0) {
       const l = this.ladderAt();
-      if (l && ((c.cur.jump && !onG && b.velocity.y > -60) || (c.cur.down && onG && b.bottom <= l.top + 3 && l.top > 0))) this.grabLadder(l);
+      if (l && (c.cur.up || (c.cur.jump && !onG && b.velocity.y > -60) || (c.cur.down && onG && b.bottom <= l.top + 3 && l.top > 0))) this.grabLadder(l);
     }
+    { const lad = !!(st.climb || (this.ladderAt && this.ladderAt())); if (lad !== this.ladShown) { this.ladShown = lad; document.body.classList.toggle('ladder', lad); } }
     if (st.climb) {
       const l = st.climb; st.drop = 0.1; st.buf = 0;
       const vy = (c.cur.jump || c.cur.up) ? -78 : c.cur.down ? 90 : 0;

@@ -76,20 +76,21 @@ class TitleScene extends Phaser.Scene {
     this.time.delayedCall(700, () => Meta.check());
     this.events.on('resume', () => { this.ctl.prime(); this.menu.refresh(); });
     this.confirmNew = 0; this.confirmReset = 0;
-    this.menu = new Menu(this, 240, 176, [
+    this.menu = new Menu(this, 240, 164, [
       { label: () => 'Continuer — étage ' + (d.run ? d.run.floor : 1), hide: () => !d.run, act: () => this.startRun() },
       { label: () => d.run ? (this.confirmNew ? 'Abandonner la partie ? Confirme' : 'Nouvelle partie') : 'Jouer', act: () => {
         if (d.run && !this.confirmNew) { this.confirmNew = 1; this.time.delayedCall(3000, () => { this.confirmNew = 0; this.menu.refresh(); }); return; }
         if (d.run) { d.run = null; Save.save(); }
-        this.cameras.main.fadeOut(400, 0, 0, 0); this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Hub'));
+        this.cameras.main.fadeOut(400, 0, 0, 0); this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(d.cine ? 'Hub' : 'Intro'));
       } },
+      { label: () => 'Cinématique d\'intro', act: () => { this.cameras.main.fadeOut(400, 0, 0, 0); this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Intro', { next: 'Title' })); } },
       { label: () => 'Hauts faits (' + Save.data.ach.length + '/' + ACH.length + ')', act: () => { this.scene.pause(); this.scene.launch('Ach'); } },
       { label: () => 'Son : ' + (Snd.on ? 'oui' : 'non'), act: () => { Snd.setOn(!Snd.on); d.sound = Snd.on; Save.save(); } },
       { label: () => this.confirmReset ? 'Tout effacer ? Confirme' : 'Recommencer à zéro', act: () => {
         if (!this.confirmReset) { this.confirmReset = 1; this.time.delayedCall(3000, () => { this.confirmReset = 0; this.menu.refresh(); }); return; }
         Save.reset(); this.scene.restart();
       } }
-    ], { gap: 14, size: 11 });
+    ], { gap: 13, size: 11 });
     const touch = document.body.classList.contains('touch');
     this.add.text(240, Math.min(260, 270 - top - 8), touch ? 'Touchez un choix pour commencer' : 'Flèches : bouger · ↑ : sauter · X : épée · C : roulade · E : action · Échap : carte', { fontFamily: FONT, fontSize: '7px', color: '#8f86b8' }).setOrigin(0.5).setResolution(3);
     if (d.souls || d.deaths) this.add.text(8, top + 6, (d.souls || 0) + ' âmes · ' + d.deaths + ' morts' + (d.wins ? ' · ' + d.wins + ' victoire' + (d.wins > 1 ? 's' : '') : ''), { fontFamily: FONT, fontSize: '7px', color: '#8f86b8' }).setResolution(3);
@@ -105,6 +106,7 @@ class TitleScene extends Phaser.Scene {
 
 class HubScene extends Phaser.Scene {
   constructor() { super('Hub'); }
+  init(data) { this.fromCastle = !!(data && data.fromCastle); }
   create() {
     this.entering = false; this.sayT = 0; this.tipHold = 0; this.bubbleT = null;
     this.ctl = new Ctl(this); this.ctl.prime();
@@ -139,7 +141,7 @@ class HubScene extends Phaser.Scene {
     this.chest = this.add.image(this.chestX, 240, d.hubChest ? 'chestOpen' : 'chest').setOrigin(0.5, 1).setScale(1.3).setDepth(9).setTint(0xffe2a8);
     if (!d.hubChest) { this.chestGlow = this.add.image(this.chestX, 232, 'glow').setTint(0xffd76a).setAlpha(0.35).setBlendMode('ADD').setDepth(8); this.tweens.add({ targets: this.chestGlow, alpha: 0.15, duration: 700, yoyo: true, repeat: -1 }); }
     this.fx = this.add.particles(0, 0, 'px', { speed: { min: 30, max: 120 }, lifespan: 500, scale: { start: 1, end: 0 }, gravityY: 200, tint: 0xffd76a, emitting: false }).setDepth(30);
-    this.initPlayer(200, 228);
+    this.initPlayer(this.fromCastle ? 410 : 200, 228); if (this.fromCastle) this.ps.face = -1;
     this.physics.add.collider(this.player, ground);
     this.game.events.emit('hush'); this.game.events.emit('uncard');
     this.time.delayedCall(800, () => this.say(this.greeting()));
@@ -194,6 +196,15 @@ class HubScene extends Phaser.Scene {
   enter() {
     if (this.entering) return; this.entering = true;
     const d = Save.data;
+    if (d.run) {
+      // la partie en cours continue : on rentre par la grande porte
+      d.pending.forEach(u => applyPower(d.run, u)); d.pending = [];
+      if (d.run.floor === 1) { d.run.room = 0; d.run.entry = 'door'; } Save.save();
+      this.game.events.emit('hush'); Snd.sfx('door_big');
+      this.cameras.main.fadeOut(500, 0, 0, 0);
+      this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Game'));
+      return;
+    }
     d.run = { seed: (Math.random() * 1e9) | 0, floor: 1, hearts: 3, maxHearts: 3, ups: [], weapon: 'epee', room: 0, entry: 'start', rooms: {} };
     d.pending.forEach(u => applyPower(d.run, u));
     d.pending = []; d.hubChest = false; d.coins = 0; d.prevBest = d.best || 0; Save.save();
@@ -572,12 +583,12 @@ class PauseScene extends Phaser.Scene {
     this.menu = new Menu(this, 480, 440, [
       { label: 'Reprendre', act: () => this.close() },
       { label: () => 'Son : ' + (Snd.on ? 'oui' : 'non'), act: () => { Snd.setOn(!Snd.on); Save.data.sound = Snd.on; Save.save(); } },
-      { label: () => this.hub ? 'Retour à l\'accueil' : 'Quitter (la partie est gardée)', act: () => this.quit() }
+      { label: () => this.hub ? 'Retour à l\'accueil' : 'Menu d\'accueil (partie gardée)', act: () => this.quit() }
     ], { gap: 30, size: 20, res: 1 });
   }
   close() { this.scene.stop(); this.scene.resume(this.hub ? 'Hub' : 'Game'); }
   quit() {
-    Save.save(); Snd.stop();
+    Save.save(); Snd.stop(); document.body.classList.remove('ladder');
     ['Game', 'UI', 'Hub'].forEach(k => { if (this.scene.isActive(k) || this.scene.isPaused(k)) this.scene.stop(k); });
     this.scene.start('Title');
   }
@@ -688,6 +699,6 @@ class VictoryScene extends Phaser.Scene {
     physics: { default: 'arcade', arcade: { gravity: { y: 900 }, tileBias: 20, debug: false } },
     input: { gamepad: true, activePointers: 3 },
     audio: { noAudio: true },
-    scene: [BootScene, TitleScene, HubScene, GameScene, UIScene, PauseScene, DeathScene, VictoryScene, RouletteScene, TalkScene, SoulScene, AchScene]
+    scene: [BootScene, TitleScene, HubScene, GameScene, UIScene, PauseScene, DeathScene, VictoryScene, RouletteScene, TalkScene, SoulScene, AchScene, IntroScene]
   });
 })();
