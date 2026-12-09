@@ -404,7 +404,7 @@ function makeAllTextures(scene) {
   });
   makeSceneries(scene);
   makeExtras(scene);
-  makeArt2(scene);
+  makeArt2(scene); makeSkinArt(scene); makeBossSkins(scene);
 }
 
 function sky(c, w, h, stops) {

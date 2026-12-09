@@ -169,12 +169,14 @@ function makeBossArt(scene) {
 // ---------- Pantin générique ----------
 class Rig {
   constructor(scene, e, scale) {
-    this.s = scene; this.e = e; this.sc = scale; this.parts = {}; this.t = 0; this.prev = null; this.stT = 0; this.ev = {};
+    this.s = scene; this.e = e; this.sc = scale; this.parts = {}; this.skin = e.skin || (e.kind === 'cuisinier' ? 'cuisinier' : e.kind === 'roi' ? 'roi' : null); this.t = 0; this.prev = null; this.stT = 0; this.ev = {};
     this.c = scene.add.container(e.x, e.body.bottom).setDepth(19);
     this.shadow = scene.add.image(e.x, FLY, 'bshadow').setDepth(9);
     this.p = {};
   }
-  add(name, key, ox, oy, dz, tint) { const im = this.s.add.image(0, 0, key).setOrigin(ox, oy); im.dz = dz; im.base = tint || null; if (tint) im.setTint(tint); this.parts[name] = im; this.c.add(im); return im; }
+  sk(key) { const k = key + '@' + this.skin; return this.skin && this.s.textures.exists(k) ? k : key; }
+  reskin(skin) { this.skin = skin; this.c.list.forEach(p => { if (p.bkey) p.setTexture(this.sk(p.bkey)); }); }
+  add(name, key, ox, oy, dz, tint) { const im = this.s.add.image(0, 0, this.sk(key)); im.bkey = key; im.setOrigin(ox, oy); im.dz = dz; im.base = tint || null; if (tint) im.setTint(tint); this.parts[name] = im; this.c.add(im); return im; }
   sort() { this.c.sort('dz'); }
   set(n, x, y, a = 0, sx = 1, sy = 1) { this.parts[n].setPosition(x, y).setAngle(a).setScale(sx, sy); }
   // pose courante qui glisse vers la pose voulue (mouvements souples), ou saute d'un coup (impact)
@@ -222,15 +224,19 @@ class BourreauRig extends Rig {
   onState(a, b) {
     const e = this.e;
     if (b === 'raise') { Snd.sfx('bo_grunt'); Snd.sfx('bo_chain'); }
-    if (a === 'raise' && b === 'rest') { this.strike = 0.35; Snd.sfx('bo_whoosh'); this.dust(e.x + e.face * 36, 12); }
+    if (b === 'chop') Snd.sfx('bo_whoosh');
+    if (a === 'chop' && b === 'rest') this.stuck = 0.45;
     if (b === 'squat') Snd.sfx('bo_grunt');
     if (a === 'squat' && b === 'air') { Snd.sfx('bo_whoosh'); this.dust(e.x, 8); }
     if (a === 'air' && b === 'rest') { this.land = 0.4; this.dust(e.x - 20, 8); this.dust(e.x + 20, 8); }
     if (b === 'intro') this.introT = 0;
+    if (a === 'sleep' && this.dy) this.s.tweens.add({ targets: this, dy: 0, duration: 380, ease: 'Quad.In' });
+    if (b === 'summon' || b === 'fire') Snd.sfx('bo_laugh');
+    if (b === 'dash') { Snd.sfx('bo_whoosh'); this.dust(e.x, 8); }
   }
   update(dt) {
     const e = this.e, b = e.body; this.frame(dt);
-    this.strike = Math.max(0, (this.strike || 0) - dt); this.land = Math.max(0, (this.land || 0) - dt);
+    this.stuck = Math.max(0, (this.stuck || 0) - dt); this.land = Math.max(0, (this.land || 0) - dt);
     const vx = Math.abs(b.velocity.x), st = e.state, k = Math.min(1, this.stT / Math.max(0.05, (st === 'raise' ? 0.6 : st === 'squat' ? 0.45 : 0.3)));
     this.phase += vx * dt * 0.16;
     const breath = Math.sin(this.t * 3);
@@ -252,12 +258,24 @@ class BourreauRig extends Rig {
     } else if (st === 'air') {
       const up = b.velocity.y < 0;
       tp = { hip: -3, lean: up ? -6 : 10, arm: up ? 175 : 150, head: up ? -8 : 6, fB: -7, fF: 6, lB: up ? 9 : 4, lF: up ? 11 : 5, axe: up ? 30 : 10, sx: up ? 0.94 : 1 };
+    } else if (st === 'chop') {
+      // arc de cercle rapide du dessus de la tête jusqu'au sol devant lui
+      const q = Phaser.Math.Easing.Quadratic.In(Math.min(1, this.stT / 0.16));
+      tp = { hip: lerp(2, 6, q), lean: lerp(-12, 26, q), arm: lerp(168, -56, q), head: lerp(-8, 10, q), fB: -9, fF: 10, lB: 0, lF: 0, axe: lerp(25, 5, q), sx: 1 };
+    } else if (st === 'sleep' && e.kind === 'roi') {
+      // assis sur son trône, l'épée posée sur les genoux
+      tp = { hip: 9, lean: -6 + Math.sin(this.t * 1.5) * 1, arm: -78, head: 4, fB: 9, fF: 11, lB: 0, lF: 0, axe: -10, sx: 1 };
+    } else if (st === 'summon' || st === 'fire' || st === 'transform') {
+      const sh = st === 'transform' ? Math.sin(this.t * 60) * 3 : 0;
+      tp = { hip: 3 + sh * 0.3, lean: -14 + sh, arm: 150 + Math.sin(this.t * 12) * 10, head: -16, fB: -8, fF: 8, lB: 0, lF: 0, axe: 20, sx: 1.05 };
+    } else if (st === 'dashW' || st === 'dash') {
+      tp = { hip: 5, lean: st === 'dash' ? 28 : -6, arm: st === 'dash' ? -100 : 120, head: 6, fB: st === 'dash' ? -12 : -6, fF: st === 'dash' ? 12 : 6, lB: st === 'dash' ? 4 : 0, lF: 0, axe: st === 'dash' ? -10 : 30, sx: 1 };
     } else if (st === 'rest') {
-      tp = { hip: 3, lean: 16, arm: -105, head: 8, fB: -8, fF: 9, lB: 0, lF: 0, axe: -6, sx: 1 };
+      // lame plantée dans le sol un instant, puis il la relève
+      tp = this.stuck > 0 ? { hip: 6, lean: 26, arm: -56, head: 10, fB: -9, fF: 10, lB: 0, lF: 0, axe: 5, sx: 1.04 } : { hip: 3, lean: 12, arm: -55, head: 6, fB: -8, fF: 9, lB: 0, lF: 0, axe: -6, sx: 1 };
     }
-    if (this.strike > 0) { const q = this.strike / 0.35; Object.assign(tp, { arm: lerp(-108, -95, 1 - q), lean: 24 * q + 10, hip: 4 * q, axe: -4 }); }
     if (this.land > 0) { const q = this.land / 0.4; tp.hip += 7 * q; tp.sx = 1 + 0.12 * q; }
-    const p = this.strike > 0.3 || this.land > 0.36 ? (this.snap(tp), this.p) : this.blend(tp, dt, st === 'raise' ? 9 : 14);
+    const p = st === 'chop' || this.stuck > 0.4 || this.land > 0.36 ? (this.snap(tp), this.p) : this.blend(tp, dt, st === 'raise' ? 9 : 14);
     this.sy = 1 / p.sx * (1 + breath * 0.008);
     // jambes (cinématique inverse) : hanches à 20 px du sol
     const hipY = -20 + p.hip, L1 = 9.5, L2 = 10.6;
@@ -411,4 +429,67 @@ class GeolierRig extends Rig {
   }
 }
 
-function makeBossRig(scene, e) { return e.kind === 'bourreau' ? new BourreauRig(scene, e) : e.kind === 'ratroi' ? new RatKingRig(scene, e) : new GeolierRig(scene, e); }
+function makeBossRig(scene, e) { return (e.kind === 'bourreau' || e.kind === 'cuisinier' || e.kind === 'roi') ? new BourreauRig(scene, e) : e.kind === 'ratroi' ? new RatKingRig(scene, e) : new GeolierRig(scene, e); }
+
+// ---------- Tenues des boss selon le décor ----------
+function makeBossSkins(scene) {
+  const K = '#0b0a14';
+  const weapon = (key, fn) => { const P = new Pix(22, 38); fn(P); P.outline().tex(scene, key); };
+  const R2 = (src, dst, ramp, extra, keep = true) => rampTex(scene, src, dst, ramp, keep, extra);
+  // Le Boucher (cuisines)
+  R2('bo_thigh', 'bo_thigh@boucher', ['#1a1210', '#3a2a22', '#5a4434', '#7a5a44']); R2('bo_shin', 'bo_shin@boucher', ['#140c0a', '#2a1c16', '#4a3428', '#6a4a38']);
+  R2('bo_torso', 'bo_torso@boucher', ['#5a3a34', '#8a6a5e', '#b49488', '#dcc0b2'], (P) => { P.r(6, 9, 14, 13, '#e8e0d0'); P.r(6, 9, 14, 1, '#ffffff'); P.l(8, 2, 6, 9, '#e8e0d0'); P.l(18, 2, 20, 9, '#e8e0d0'); [[9, 13], [14, 16], [11, 19], [16, 12], [8, 18]].forEach(([x, y]) => { P.p(x, y, '#8a1a2a'); P.p(x + 1, y, '#6a1020'); }); });
+  { const P = new Pix(16, 18), sk = '#b49488', skS = '#8a6a64'; P.e(9, 10, 6, 6.5, sk); shadeP(P, sk, skS, (x, y) => x > 11 || y > 13); P.r(9, 9, 2, 1, '#ff3b3b').r(12, 9, 2, 1, '#ff3b3b'); P.l(8, 7, 11, 8, '#3a2a22').l(12, 8, 14, 7, '#3a2a22'); P.l(10, 13, 14, 13, '#3a1a1a'); P.p(5, 6, '#d8bcae'); P.r(3, 15, 12, 3, '#8a6a64'); P.outline().tex(scene, 'bo_head@boucher'); }
+  weapon('bo_axe@boucher', P => { P.r(3, 0, 3, 20, '#4a2e1a'); P.r(3, 0, 1, 20, '#6a4a2a'); P.r(2, 18, 18, 18, '#9aa2c4'); P.r(2, 18, 18, 1, '#e6ebfa'); P.r(19, 18, 1, 18, '#e6ebfa'); P.e(15, 22, 1.5, 1.5, null); [[8, 30], [12, 33], [16, 27]].forEach(([x, y]) => P.p(x, y, '#7a1a2a')); });
+  // Le Maître d'Armes (appartements)
+  R2('bo_thigh', 'bo_thigh@duc', ['#1a0e22', '#3a1e4a', '#5a2e6e', '#7a4a8a']); R2('bo_shin', 'bo_shin@duc', ['#0e0a10', '#1e1620', '#3a2a3e', '#5a4a5e']);
+  R2('bo_torso', 'bo_torso@duc', ['#2a0e2e', '#4a1e52', '#6a2e72', '#8a4a92'], (P) => { for (let y = 5; y < 19; y += 3) P.p(13, y, '#ffd76a'); P.l(13, 2, 13, 19, '#d4a640'); P.r(2, 19, 22, 2, '#d4a640'); });
+  R2('bo_arm', 'bo_arm@duc', ['#2a0e2e', '#4a1e52', '#c8a898', '#e8d0c0']);
+  { const P = new Pix(16, 18); P.e(9, 10, 5, 5.5, '#e0c8b8'); P.r(10, 9, 2, 1, '#1a1a2a').r(13, 9, 2, 1, '#1a1a2a'); P.l(9, 13, 15, 12, '#3a2a2a'); P.e(8, 5, 8, 2.5, '#2a1030'); P.r(4, 1, 9, 4, '#2a1030'); P.l(4, 2, 0, -2, '#e8e0ff'); P.l(5, 1, 1, -3, '#c8c0e8'); P.r(4, 4, 9, 1, '#d4a640'); P.r(3, 15, 12, 3, '#4a1e52'); P.r(7, 15, 4, 2, '#f2f5ff'); P.outline().tex(scene, 'bo_head@duc'); }
+  weapon('bo_axe@duc', P => { P.r(3, 0, 3, 6, '#4a2e1a'); P.r(0, 6, 9, 2, '#d4a640'); P.r(3, 8, 3, 30, '#c8d0e8'); P.r(3, 8, 1, 30, '#ffffff'); P.l(5, 8, 5, 37, '#8a94b8'); P.p(4, 37, '#e6ebfa'); P.e(4.5, 1, 2, 1.5, '#ffd76a'); });
+  // Le Champion Noir (salle du trône)
+  for (const k of ['bo_thigh', 'bo_shin', 'bo_arm']) R2(k, k + '@champion', ['#08060c', '#16121e', '#2a2436', '#4a4058', '#d4a640']);
+  R2('bo_torso', 'bo_torso@champion', ['#08060c', '#16121e', '#2a2436', '#4a4058', '#d4a640'], (P) => { P.e(13, 9, 4, 3, '#2a2436'); P.p(13, 9, '#ff3b3b'); });
+  { const P = new Pix(16, 18), b = '#16121e'; P.e(9, 10, 6, 6, b); P.r(3, 10, 12, 6, b); P.r(9, 9, 6, 2, '#ff3b3b'); P.p(11, 9, '#ffc0b0'); P.t(4, 6, 6, 4, 0, -2, '#d4a640'); P.t(13, 5, 15, 7, 16, -2, '#d4a640'); P.r(3, 15, 12, 3, '#2a2436'); P.l(3, 7, 14, 7, '#4a4058'); P.outline().tex(scene, 'bo_head@champion'); }
+  R2('bo_axe', 'bo_axe@champion', ['#08060c', '#2a2436', '#4a4058', '#8a7a9a', '#d4a640']);
+  // Le Cuisinier (méga boss des cuisines)
+  R2('bo_thigh', 'bo_thigh@cuisinier', ['#2a2a30', '#5a5a64', '#8a8a96', '#c8c8d0']); R2('bo_shin', 'bo_shin@cuisinier', ['#1a1210', '#3a2a22', '#5a4434', '#7a5a44']);
+  { const P = new Pix(26, 23), w = '#e8e0d0', wS = '#b8b0a8', ap = '#c8c0b8';
+    P.e(13, 12, 12, 10, w); shadeP(P, w, wS, (x, y) => x * 0.5 + y > 20 || x > 21); for (let y = 4; y < 18; y += 4) { P.p(9, y, '#3a3a4a'); P.p(17, y, '#3a3a4a'); }
+    P.r(5, 12, 16, 11, ap); P.r(5, 12, 16, 1, '#ffffff'); P.l(5, 12, 9, 4, ap); P.l(21, 12, 17, 4, ap); [[8, 16], [15, 19], [12, 14], [18, 17]].forEach(([x, y]) => { P.p(x, y, '#c8501a'); P.p(x + 1, y, '#8a3a1a'); });
+    P.r(2, 21, 22, 2, '#3a2a22'); P.outline().tex(scene, 'bo_torso@cuisinier'); }
+  R2('bo_arm', 'bo_arm@cuisinier', ['#a89890', '#c8c0b8', '#e8e0d0', '#ffffff'], (P) => { P.e(3.5, 13.5, 3, 2.5, '#d8a898'); });
+  { const P = new Pix(18, 26), sk = '#e0a890'; P.e(9, 18, 6.5, 6, sk); P.e(12, 20, 2, 1.5, '#ff8a8a'); P.p(10, 16, K).p(13, 16, K); P.p(10, 15, '#ff3b3b'); P.l(7, 20, 16, 20, '#4a2a1a'); P.l(6, 21, 9, 22, '#4a2a1a'); P.l(16, 21, 13, 22, '#4a2a1a');
+    P.r(4, 6, 11, 8, '#f2f5ff'); P.e(9, 5, 7, 4, '#f2f5ff'); P.e(5, 6, 3, 3, '#f2f5ff'); P.e(13, 5, 3, 3, '#f2f5ff'); P.r(4, 11, 11, 2, '#c8cde0'); P.p(6, 3, '#ffffff'); P.r(2, 23, 14, 3, '#e8e0d0'); P.outline().tex(scene, 'bo_head@cuisinier'); }
+  weapon('bo_axe@cuisinier', P => { P.r(3, 0, 3, 26, '#6a4a2a'); P.r(3, 0, 1, 26, '#8f6a3c'); P.e(8, 30, 7, 5, '#9aa2c4'); P.e(8, 29, 5, 3, '#ff7a2a'); P.e(7, 28, 2, 1, '#ffe9a8'); P.r(5, 25, 2, 3, '#9aa2c4'); });
+  // Le Roi Noir : chevalier en armure noire (plumet rouge, comme toi) puis démon
+  for (const k of ['bo_thigh', 'bo_shin', 'bo_arm']) R2(k, k + '@roi', ['#08060c', '#1a1624', '#2e2840', '#4a4260', '#8a84a8']);
+  R2('bo_torso', 'bo_torso@roi', ['#08060c', '#1a1624', '#2e2840', '#4a4260', '#8a84a8'], (P) => { P.r(9, 8, 8, 14, '#7a1020'); P.r(9, 8, 8, 1, '#c8302a'); P.t(11, 12, 15, 12, 13, 16, '#d4a640'); });
+  { const P = new Pix(16, 18), b = '#1a1624'; P.e(9, 11, 6, 6.5, b); P.e(7, 9, 3, 3, '#2e2840'); P.r(4, 10, 11, 2, '#0b0a14'); P.r(10, 10, 4, 1, '#ff3b3b'); P.r(7, 0, 3, 5, '#e8553a'); P.r(6, 1, 1, 4, '#c8302a'); P.p(9, 0, '#ff8a6a'); P.r(3, 15, 12, 3, '#2e2840'); P.outline().tex(scene, 'bo_head@roi'); }
+  weapon('bo_axe@roi', P => { P.r(3, 0, 3, 6, '#2a1a1a'); P.r(0, 6, 9, 2, '#4a4260'); P.p(0, 6, '#ff3b3b').p(8, 6, '#ff3b3b'); P.r(2, 8, 5, 28, '#1a1624'); P.r(3, 8, 1, 28, '#5a5278'); P.t(2, 36, 7, 36, 4.5, 38, '#1a1624'); P.l(4, 10, 4, 34, '#8a1a2a'); });
+  const dem = ['#1a0408', '#4a0a12', '#7a1a1a', '#b83a2a', '#ff7a3a'];
+  for (const k of ['bo_thigh', 'bo_shin', 'bo_arm']) R2(k, k + '@demon', dem);
+  R2('bo_torso', 'bo_torso@demon', dem, (P) => { P.l(8, 6, 11, 14, '#ffb347'); P.l(17, 5, 15, 12, '#ffb347'); P.e(13, 10, 2, 2, '#ffe9a8'); P.t(0, 2, 5, 0, -6, -10, '#2a0408'); P.t(26, 2, 21, 0, 32, -10, '#2a0408'); });
+  { const P = new Pix(18, 20), s = '#7a1a1a'; P.e(9, 12, 6.5, 6.5, s); shadeP(P, s, '#4a0a12', (x, y) => x > 12 || y > 15); P.t(4, 8, 7, 7, 0, -1, '#e8e0c8'); P.t(12, 7, 15, 8, 18, -1, '#e8e0c8'); P.r(9, 11, 2, 2, '#ffe9a8').r(13, 11, 2, 2, '#ffe9a8'); P.p(9, 11, '#ff3b3b').p(13, 11, '#ff3b3b'); P.l(8, 16, 15, 16, '#1a0408'); for (let x = 9; x < 15; x += 2) P.p(x, 16, '#ffffff'); P.r(3, 17, 12, 3, '#4a0a12'); P.outline().tex(scene, 'bo_head@demon'); }
+  weapon('bo_axe@demon', P => { P.r(3, 0, 3, 6, '#2a1a1a'); P.r(0, 6, 9, 2, '#7a1a1a'); P.r(2, 8, 5, 28, '#ff7a2a'); P.r(3, 8, 2, 28, '#ffe9a8'); P.t(2, 36, 7, 36, 4.5, 38, '#ff7a2a'); for (let y = 10; y < 34; y += 5) { P.p(1, y, '#ffb347'); P.p(7, y + 2, '#ffb347'); } });
+  // Le Rat-Savant (bibliothèque)
+  R2('rr_cape', 'rr_cape@savant', ['#0a1430', '#1a2a5a', '#2a4a8a', '#c8d0e8', '#ffffff']);
+  R2('rr_head', 'rr_head@savant', ['#2c2232', '#3e3142', '#5b4a5e', '#806a86', '#d98a9a'], (P) => { P.e(11, 7, 2.6, 2.6, null); P.l(8, 7, 14, 7, '#d4a640'); P.e(11, 7, 2.6, 2.4, '#d4a640'); P.e(11, 7, 1.6, 1.4, '#a8d8ff'); P.p(11, 7, '#ff3b3b'); });
+  { const P = new Pix(15, 11); P.r(2, 6, 11, 4, '#1a1a2a'); P.t(0, 6, 14, 6, 7, 3, '#1a1a2a'); P.r(0, 4, 15, 2, '#1a1a2a'); P.r(0, 4, 15, 1, '#3a3a5a'); P.l(13, 5, 14, 10, '#d4a640'); P.p(14, 10, '#ffd76a'); P.outline().tex(scene, 'rr_crown@savant'); }
+  // Le Gardien des Archives (bibliothèque) et le Capitaine de la Garde (appartements)
+  const bronze = ['#1a1008', '#3a2a14', '#6a4a24', '#a87a3a', '#e8c070'], crim = ['#140608', '#3a1018', '#6a1e2a', '#a8404a', '#e8a0a0'];
+  for (const k of ['ge_thigh', 'ge_shin', 'ge_torso', 'ge_head', 'ge_arm']) { R2(k, k + '@archives', bronze); R2(k, k + '@garde', crim); }
+  { const P = new Pix(20, 20); P.r(2, 4, 16, 12, '#5a1a2a'); P.r(2, 4, 16, 1, '#8a2a3a'); P.r(16, 5, 2, 10, '#e8d8a8'); for (let y = 6; y < 15; y += 2) P.l(16, y, 17, y, '#c8b888'); P.r(7, 7, 6, 6, '#d4a640'); P.e(10, 10, 2, 2, '#ff3b3b'); P.r(2, 6, 16, 1, '#3a0a1a'); P.r(2, 13, 16, 1, '#3a0a1a'); P.outline().tex(scene, 'ge_ball@archives'); }
+  { const P = new Pix(15, 18); P.l(7, 0, 4, 16, '#e8e0ff'); P.l(8, 0, 5, 14, '#c8c0e8'); P.l(9, 1, 6, 12, '#a8a0d0'); P.l(4, 16, 3, 17, '#1a1a2a'); P.r(8, 12, 6, 5, '#1a1a2a'); P.r(9, 12, 4, 1, '#3a3a5a'); P.outline().tex(scene, 'ge_keys@archives'); }
+  // trône du Roi Noir
+  { const P = new Pix(40, 56), b = '#16121e', bH = '#2e2840', r = '#7a1020';
+    P.r(6, 10, 28, 30, b); P.r(6, 10, 2, 30, bH); for (let x = 6; x < 34; x += 5) P.t(x, 10, x + 4, 10, x + 2, 0 + (x % 3) * 2, b); P.t(16, 10, 24, 10, 20, -2, bH);
+    P.r(10, 14, 20, 24, r); P.r(10, 14, 20, 1, '#a8283a'); P.r(2, 36, 36, 6, b); P.r(2, 36, 36, 1, bH); P.r(4, 42, 4, 14, b); P.r(32, 42, 4, 14, b); P.r(8, 42, 24, 4, b);
+    P.t(0, 36, 4, 36, 0, 26, bH); P.t(40, 36, 36, 36, 40, 26, bH); P.e(20, 6, 2, 2, '#ff3b3b');
+    P.outline().tex(scene, 'throne'); }
+  // ragoût brûlant du Cuisinier, flaque, colonne de feu du démon
+  { const P = new Pix(10, 10); P.e(5, 5, 4, 4, '#c8401a'); P.e(4, 4, 2, 2, '#ff9a3a'); P.r(3, 3, 1, 1, '#ffe08a'); P.r(6, 6, 2, 1, '#7a2010'); P.outline().tex(scene, 'stew'); }
+  { const P = new Pix(10, 10); P.e(5, 5, 4, 4, '#3a0a10'); P.e(5, 5, 3, 3, '#ff3b2a'); P.e(4, 4, 1, 1, '#ffd08a'); P.outline().tex(scene, 'fireball'); }
+  { const P = new Pix(26, 6); P.e(13, 4, 12, 2, '#9a2a10'); P.e(12, 3, 9, 1, '#e0601a'); P.r(8, 3, 3, 1, '#ffb04a'); P.r(16, 4, 2, 1, '#ffb04a'); P.tex(scene, 'puddle'); }
+  { const P = new Pix(14, 40); P.t(1, 40, 13, 40, 7, 0, '#c81a10'); P.t(3, 40, 11, 40, 7, 8, '#ff6a1a'); P.t(5, 40, 9, 40, 7, 20, '#ffd04a'); P.tex(scene, 'fireb'); }
+}

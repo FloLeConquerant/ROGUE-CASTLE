@@ -288,7 +288,7 @@ class UIScene extends Phaser.Scene {
     if (this.lastCoins !== Save.data.coins) { if (this.lastCoins !== undefined) this.tweens.add({ targets: this.coinT, scale: { from: 1.25, to: 1 }, duration: 120 }); this.lastCoins = Save.data.coins; }
     this.coinT.setText(Save.data.coins + '');
     if (this.lastSouls !== Save.data.souls) { if (this.lastSouls !== undefined) this.tweens.add({ targets: this.soulT, scale: { from: 1.5, to: 1 }, duration: 250 }); this.lastSouls = Save.data.souls; this.soulT.setText((Save.data.souls || 0) + ''); }
-    this.floorT.setText('Cachots · étage ' + run.floor);
+    this.floorT.setText(themeOf(run.floor).short + ' · étage ' + run.floor);
     const key = run.floor + ':' + run.room + ':' + Object.keys(run.rooms).length;
     if (key !== this.key) { this.key = key; drawMap(this.mapG, run, this.W - 92, 64, 18, 12, 6, 76, 50); }
     const cb = this.registry.get('combo') || 0;
@@ -578,7 +578,7 @@ class PauseScene extends Phaser.Scene {
       const ups = run.ups;
       if (!ups.length) this.add.text(640, 112, 'Aucun pouvoir pour l\'instant.\nOuvre des coffres !', { fontFamily: FONT, fontSize: '15px', color: '#8f86b8' });
       ups.slice(0, 11).forEach((k, i) => { const y = 120 + i * 26; this.add.image(652, y, 'ic_' + k).setScale(1.4); this.add.text(670, y, UPG[k].n, { fontFamily: FONT, fontSize: '14px', color: '#efeaff' }).setOrigin(0, 0.5); });
-      this.add.text(330, 400, 'Les Cachots · étage ' + run.floor + '   ■ toi  ● repos  ● boss', { fontFamily: FONT, fontSize: '14px', color: '#8f86b8' }).setOrigin(0.5);
+      this.add.text(330, 400, themeOf(run.floor).name + ' · étage ' + run.floor + '   ■ toi  ● repos  ● boss', { fontFamily: FONT, fontSize: '14px', color: '#8f86b8' }).setOrigin(0.5);
     }
     this.menu = new Menu(this, 480, 440, [
       { label: 'Reprendre', act: () => this.close() },
@@ -650,9 +650,9 @@ class VictoryScene extends Phaser.Scene {
     centerWide(this);
     this.add.image(480, 270, 'titlebg').setScale(Math.max(2, this.scale.width / 480)).setAlpha(0.5);
     this.add.rectangle(480, 270, 3000, 540, 0x07060f, 0.55);
-    const t = this.add.text(480, 140, 'Le Geôlier est vaincu', { fontFamily: TFONT, fontSize: '44px', fontStyle: '700', color: '#efeaff', stroke: '#0b0a14', strokeThickness: 5 }).setOrigin(0.5);
+    const t = this.add.text(480, 140, 'Le château est conquis', { fontFamily: TFONT, fontSize: '44px', fontStyle: '700', color: '#efeaff', stroke: '#0b0a14', strokeThickness: 5 }).setOrigin(0.5);
     t.setShadow(0, 0, '#3ee0b0', 14, true, true);
-    this.add.text(480, 240, 'Palier 2 débloqué : tes prochaines parties iront jusqu\'à l\'étage 20.\nLes Cuisines et Caves arrivent dans une prochaine version du prototype.', { fontFamily: FONT, fontSize: '18px', color: '#cfc8f0', align: 'center', lineSpacing: 6 }).setOrigin(0.5);
+    this.add.text(480, 240, 'Le Roi Noir est tombé. Le trône est vide… pour l\'instant.\nRecommence pour réveiller tous les pouvoirs et battre ton record.', { fontFamily: FONT, fontSize: '18px', color: '#cfc8f0', align: 'center', lineSpacing: 6 }).setOrigin(0.5);
     this.add.text(480, 320, 'Âmes : ' + (Save.data.souls || 0) + ' · Victoires : ' + Save.data.wins, { fontFamily: FONT, fontSize: '18px', color: '#ffd76a' }).setOrigin(0.5);
     const h = this.add.text(480, 395, 'Appuie pour revenir devant le château', { fontFamily: FONT, fontSize: '18px', color: '#6ff7d0' }).setOrigin(0.5);
     this.tweens.add({ targets: h, alpha: 0.3, duration: 600, yoyo: true, repeat: -1 });

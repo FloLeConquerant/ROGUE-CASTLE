@@ -8,7 +8,7 @@ const SAVE_KEY = 'roque-castel-save-v1';
 const BASE_POWERS = ['coeur', 'force', 'vif', 'roulade', 'double', 'aimant', 'longue', 'dague', 'dbl'];
 const Save = {
   data: null,
-  fresh() { return { souls: 0, unlocked: BASE_POWERS.slice(), coins: 0, tier: 1, deaths: 0, lastDeath: null, best: 0, kills: 0, wins: 0, pending: [], run: null, sound: true, intro: false }; },
+  fresh() { return { souls: 0, unlocked: BASE_POWERS.slice(), coins: 0, deaths: 0, lastDeath: null, best: 0, kills: 0, wins: 0, pending: [], run: null, sound: true, intro: false }; },
   load() {
     try { this.data = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { this.data = null; }
     this.data = Object.assign(this.fresh(), this.data || {});
@@ -75,12 +75,16 @@ const LINES = {
   merchant: ["Bon courage, petit. Tu en auras besoin.", "Approche ! Tout le monde veut voir le château. Moi, je veux voir ta bourse.", "Les légendes sont vraies. Enfin, la plupart.", "Je n'entre jamais là-dedans. Je ne suis pas fou, je suis commerçant.", "Prix d'ami. Enfin, d'ami qui paie.", "Un conseil gratuit : frappe les murs fissurés. Les autres conseils sont payants.", "Tu as une tête à acheter quelque chose.", "Les rats du premier étage ? Des amours. Sauf quand ils mordent.", "Le château change chaque nuit. Mes prix, eux, ne changent pas.", "On dit qu'il y a cinquante étages. Moi, j'en ai compté zéro."],
   merchantDead: ["Ah, te revoilà.", "Déjà ta {n}e fois. Je commence à m'attacher.", "L'étage {f} ? Tu t'es bien débrouillé… pour un cadavre.", "Ta monnaie, elle, n'est pas morte. Elle est pour moi ?", "Encore toi ? Le château ne te lâche pas, hein.", "{n} morts. Moi je compte, c'est mon métier.", "Tiens, tu as encore toutes tes jambes. C'est bon signe.", "Tu reviens toujours. C'est ce que j'aime chez mes clients.", "On ressort en un seul morceau, cette fois ?"],
   merchantBoss: ["Encore {b} ? Il doit te reconnaître, maintenant.", "{b} t'a eu ? Il a mauvais caractère, celui-là."],
-  merchantWin: ["Le Geôlier est tombé ?! Les affaires vont reprendre là-haut !", "Tu as battu le Geôlier. Je savais que j'avais raison de te faire crédit. Enfin, presque."],
+  merchantWin: ["Le Roi Noir est tombé ?! Les affaires vont reprendre là-haut !", "Tu as battu le Roi Noir. Je savais que j'avais raison de te faire crédit. Enfin, presque."],
   buy: ["Bon choix.", "Ça te va à ravir.", "Pas de remboursement, hein.", "Excellent. Pour moi surtout.", "Prends-en soin. Ou pas, tu reviendras en racheter."],
   broke: ["Reviens avec des pièces, petit.", "Ta bourse sonne creux.", "Ici, on paie. On ne rêve pas."],
   merchantFloor: ["Encore toi ? Tu montes vite, pour un si petit.", "Étage {f}. L'air sent le moisi. Et l'argent.", "J'ai pris l'escalier de service. Ne demande pas.", "Tes pièces ne te suivront pas dans la tombe. Dépense-les ici.", "On se retrouve toujours au début de chaque étage, toi et moi.", "Les monstres ne me touchent pas. Je leur fais crédit.", "Approche, approche. Les prix montent avec les marches.", "Tu as l'air fatigué. J'ai ce qu'il faut. Pas gratuit, bien sûr."],
   keeper: ["Les âmes des gardiens… Rapporte-les-moi.", "Chaque âme réveille un pouvoir endormi du château.", "Le château se souvient de toutes tes morts. Moi aussi.", "Les pièces s'effacent quand tu tombes. Les âmes, jamais.", "Approche de l'autel, petit chevalier.", "Ils ne savent pas que je veille. Personne ne le sait."],
   keeperFirst: ["Je suis la Veilleuse. Les gardiens du château laissent une âme quand ils tombent. Rapporte-les ici : je réveillerai de nouveaux pouvoirs pour la roulette."],
+  cook: ["Le Cuisinier goûte tout. Même les chevaliers.", "Ne touche pas au ragoût. Il bouge encore.", "On épluche depuis cent ans. Les pommes de terre ne finissent jamais.", "Tu sens cette odeur ? Moi, je ne sens plus rien depuis longtemps.", "Il paraît qu'en haut, on mange dans de l'or. Ici, on mange ce qui tombe.", "Les gobelins volent les louches. Et parfois les doigts.", "Si tu croises le Cuisinier, ne le complimente pas. Il déteste ça.", "Le feu de la grande cuisine ne s'est jamais éteint. Jamais."],
+  reader: ["Chut. Les livres écoutent.", "J'ai lu tous les livres de cette aile. Trois fois. Ils changent à chaque fois.", "Ne lis pas à voix haute ici. Certains mots réveillent des choses.", "Les pages tournent toutes seules, la nuit.", "On dit que la fin de l'histoire est écrite dans la salle du trône.", "J'étais venu pour un seul livre. C'était il y a quarante ans.", "Les lanternes ici ne cherchent pas la lumière. Elles cherchent les lecteurs.", "Tu as l'air pressé. Personne n'est pressé, ici."],
+  maid: ["Essuie tes bottes, chevalier. Monsieur le Duc déteste la boue.", "Le bal n'a jamais fini. Personne n'ose arrêter la musique.", "Les portraits te regardent. Fais comme si de rien n'était.", "Je fais la poussière depuis des siècles. Elle revient toujours.", "Ne t'assieds pas sur les fauteuils rouges. Ils mordent.", "Le maître d'armes s'entraîne toute la nuit. On entend ses pas.", "Les miroirs ne montrent pas toujours ce qui est devant eux.", "Plus haut, il y a le trône. Plus personne n'en revient."],
+  courtier: ["Le Roi attend. Il attend depuis toujours.", "On ne tourne pas le dos au trône. Jamais.", "Il était petit, autrefois. Comme toi.", "Toutes les légendes mènent ici. Toutes finissent ici.", "Incline-toi, chevalier. Ou ne t'incline pas. Il te tuera quand même.", "Le Roi Noir porte une armure qui te ressemble. Étrange, non ?", "Nous étions une cour. Nous ne sommes plus que des échos.", "Si tu le bats… qui s'assiéra sur le trône ?"],
   prisoner: ["Tu montes ? Personne ne redescend, tu sais.", "J'étais chevalier, moi aussi. Avant.", "Le Geôlier compte ses clés chaque nuit. Il en manque toujours une.", "Tu n'aurais pas une miette de pain ?", "Les rats ici sont plus gros que mon chien. Que mon ancien chien.", "Ne te fie pas aux murs. Certains sont creux.", "J'entends des pas là-haut. Toujours les mêmes pas.", "On m'a enfermé pour avoir posé trop de questions. Comme toi.", "Le marchand ? Il m'a vendu une épée en bois.", "Frappe les murs fissurés, petit. Le château cache ses trésors.", "Combien d'étages ? Personne n'a jamais compté jusqu'au bout.", "Mes chaînes et moi, on est devenus amis.", "Repose-toi. Ici, les monstres n'entrent pas. Personne ne sait pourquoi.", "Il y a un chevalier noir tout en haut. Il te ressemble, d'ailleurs.", "J'ai vu passer cent curieux comme toi. Tu es le plus petit.", "La flamme verte soigne. Ne me demande pas comment."]
 };
 function fill(s, o) { return s.replace(/\{(\w)\}/g, (m, k) => o[k] !== undefined ? o[k] : m); }
@@ -143,7 +147,8 @@ function genFloor(seed, floor) {
   for (const r of rooms) {
     r.w = 24;
   }
-  return FLOORS[key] = { rooms, seed, floor, bossKind: floor % 10 === 0 ? 'geolier' : (R() < 0.5 ? 'ratroi' : 'bourreau') };
+  const B = FLOOR_BOSS[Math.min(10, floor)] || FLOOR_BOSS[1];
+  return FLOORS[key] = { rooms, seed, floor, theme: themeIdOf(floor), bossKind: B.kind, bossSkin: B.skin, bossName: B.name, bossMega: !!B.mega, bossFinal: !!B.final };
 }
 
 // ---------- Construction d'une salle ----------
@@ -200,8 +205,8 @@ function buildRoom(fl, room) {
   if (t === 'combat') {
     let n = Math.min(6, 1 + Math.floor(f / 2) + ri(R, 1, 2));
     for (let i = 0; i < n; i++) {
-      const r = R();
-      let kind = r < 0.28 ? 'rat' : r < 0.46 ? 'bat' : r < 0.66 ? 'skel' : r < 0.84 ? 'fou' : 'lant';
+      const r = R(), M = themeOf(f).mix;
+      let acc = 0, kind = 'rat'; for (const k of ['rat', 'bat', 'skel', 'fou', 'lant']) { acc += M[k]; if (r < acc) { kind = k; break; } }
       if (kind === 'fou' && f < 2) kind = 'rat';
       if (kind === 'lant' && f < 3) kind = 'bat';
       if (f >= 4 && R() < 0.14) kind = 'garg';
@@ -253,7 +258,9 @@ function buildRoom(fl, room) {
     info.potion = { x: (room.ex.L !== undefined ? w - 4 : 4) * TS, y: FLY };
   }
   // Décor varié : chaque salle reçoit un ou deux thèmes
-  const themes = shuffle(R, ['vines', 'webs', 'banners', 'bones', 'candles', 'roots', 'cracks']).slice(0, t === 'boss' ? 1 : ri(R, 1, 2));
+  const TH = themeOf(f);
+  const themes = shuffle(R, ['vines', 'webs', 'banners', 'bones', 'candles', 'roots', 'cracks'].filter(k => TH.decor.includes(k))).slice(0, t === 'boss' ? 1 : ri(R, 1, 2));
+  themeDecor(info, TH, R, g, w, t);
   info.themes = themes;
   if (themes.includes('vines')) for (let i = 0, n = ri(R, 3, 6); i < n; i++) { const x = ri(R, 1, w - 2); if (g[1][x] === -1 || g[0][x] === 0) info.decor.push({ k: 'vine', x: x * TS + ri(R, 2, 12), y: TS, len: ri(R, 30, 110), sway: R() }); }
   if (themes.includes('vines')) for (const side of [0, w - 1]) if (R() < 0.7) info.decor.push({ k: 'wallvine', x: side === 0 ? TS : (w - 1) * TS, y: ri(R, 2, 5) * TS, len: ri(R, 50, 120), flip: side !== 0 });
@@ -265,9 +272,9 @@ function buildRoom(fl, room) {
   if (themes.includes('cracks')) for (let i = 0, n = ri(R, 3, 5); i < n; i++) info.decor.push({ k: 'bgcrack', x: ri(R, 2, w - 3) * TS, y: ri(R, 2, 9) * TS, flip: R() < 0.5 });
   if (t === 'chest' || (t === 'secret' && room.skill)) info.golden = true;
   for (let x = 3; x < w - 3; x += ri(R, 5, 7)) if (g[6][x] === -1) info.torches.push({ x: x * TS + 8, y: 6 * TS });
-  for (let i = 0; i < 2; i++) info.decor.push({ k: 'window', x: ri(R, 2, w - 3) * TS, y: ri(R, 2, 3) * TS });
-  for (let i = 0; i < 3; i++) info.decor.push({ k: 'chain', x: ri(R, 2, w - 3) * TS + 6, y: TS, len: ri(R, 20, 60) });
-  for (let i = 0; i < 3; i++) { const x = ri(R, 2, w - 3); if (g[FL - 1][x] === -1 && g[FL][x] !== -1) info.decor.push({ k: 'skull', x: x * TS + ri(R, 0, 10), y: FLY - 3 }); }
+  for (let i = 0, n = TH.window === 'window' ? 2 : ri(R, 1, 2); i < n; i++) info.decor.push({ k: 'window', key: TH.window, x: ri(R, 2, w - 3) * TS, y: ri(R, 2, 3) * TS });
+  if (TH === THEMES.cachots) for (let i = 0; i < 3; i++) info.decor.push({ k: 'chain', x: ri(R, 2, w - 3) * TS + 6, y: TS, len: ri(R, 20, 60) });
+  if (TH === THEMES.cachots || TH === THEMES.trone) for (let i = 0; i < 3; i++) { const x = ri(R, 2, w - 3); if (g[FL - 1][x] === -1 && g[FL][x] !== -1) info.decor.push({ k: 'skull', x: x * TS + ri(R, 0, 10), y: FLY - 3 }); }
   info.tiles = g.map((row, y) => row.map((v, x) => {
     if (v !== 0) return v;
     if (y > 0 && g[y - 1][x] === -1) return 1;

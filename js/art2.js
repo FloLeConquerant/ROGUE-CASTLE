@@ -156,7 +156,7 @@ function iconPix(id) { const P = new Pix(16, 16); (ICONS[id] || ICONS.force)(P);
 
 // ---------- Décors ----------
 function makeArt2(scene) {
-  makeBossArt(scene);
+  makeBossArt(scene); makeThemeArt(scene);
   // ennemis
   artRat(0).tex(scene, 'rat1'); artRat(1).tex(scene, 'rat2');
   artBat(0).tex(scene, 'bat1'); artBat(2).tex(scene, 'bat2'); artBat(1).tex(scene, 'bat3'); artBatHang().tex(scene, 'batHang');

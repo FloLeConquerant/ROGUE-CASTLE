@@ -155,7 +155,13 @@ const Snd = {
     else if (name === 'boss') T = Object.assign(base, { root: 45 + (floor % 3), scale: phryg, bpm: 150, prog: [0, 1, 0, 6, 0, 1, 5, 4], droneCut: 480, droneVol: 0.06, drums: 2, drops: 0, bell: 0.0, arp: 0, bass16: 1, hats: 1, lead: 1, pad: 0.03 });
     else if (name === 'mega') T = Object.assign(base, { root: 43, scale: phryg, bpm: 160, prog: [0, 1, 5, 4, 0, 1, 6, 5], droneCut: 560, droneVol: 0.07, drums: 3, drops: 0, bell: 0.0, arp: 0, bass16: 1, hats: 1, lead: 1, pad: 0.045, choir: 1 });
     else if (name === 'treasure') T = Object.assign(base, { root: 57, scale: [0, 2, 4, 6, 7, 9, 11], bpm: 72, prog: [0, 3, 5, 1], droneCut: 180, droneVol: 0.025, drops: 0.07, bell: 0.05, pad: 0.03, arp: 3 });
-    else T = base;
+    else {
+      // musique propre au décor de l'étage
+      const M = themeOf(floor).music, SC = { minor, phryg, dorian: [0, 2, 3, 5, 7, 9, 10], harmonic: [0, 2, 3, 5, 7, 8, 11] };
+      T = Object.assign(base, { root: M.root + (floor % 2 ? 0 : 2), scale: SC[M.scale] || minor, bpm: M.bpm, flavor: M.flavor });
+      if (M.flavor === 'organ') Object.assign(T, { bell: 0.04, pad: 0.02, drops: 0.02, droneVol: 0.07 });
+      if (M.flavor === 'harpsi') Object.assign(T, { bell: 0.04, drops: 0.03 });
+    }
     // motif mélodique propre à l'étage
     T.motif = []; for (let i = 0; i < 16; i++) T.motif.push(r() < (T.drums ? 0.55 : 0.4) ? Math.floor(r() * 7) + (r() < 0.3 ? 7 : 0) : -1);
     return T;
@@ -177,6 +183,10 @@ const Snd = {
     if (m >= 0 && (i % 32 < 24 || T.drums)) this.bell(this.mtof(this.deg(T, ch + m, 1)), t, sd * 6, T.bell, tr.bus);
     if (T.arp === 1 && s8 % 2 === 1) this.bell(this.mtof(this.deg(T, ch + [0, 2, 4, 7][(s8 >> 1) % 4], 0)), t, sd * 3, T.bell * 0.5, tr.bus);
     if (T.arp === 2) this.voice('square', this.mtof(this.deg(T, ch + (s8 % 2 ? 7 : 0), -1)), t, sd * 0.8, 0.025, 0.005, tr.bus);
+    if (T.flavor === 'pluck' && s8 % 2 === 0) this.voice('triangle', this.mtof(this.deg(T, ch + [0, 4, 2, 4][(s8 >> 1) % 4], -1)), t, sd * 0.6, 0.06, 0.004, tr.bus);
+    if (T.flavor === 'harpsi') this.voice('square', this.mtof(this.deg(T, ch + [0, 2, 4, 7, 4, 2, 0, 2][s8], 1)), t, sd * 0.5, 0.016, 0.002, tr.bus);
+    if (T.flavor === 'waltz' && (s8 === 0 || s8 === 3 || s8 === 6)) { if (s8 === 0) this.voice('sine', this.mtof(this.deg(T, ch, -1)), t, sd * 2.5, 0.09, 0.01, tr.bus); else [2, 4].forEach(k => this.voice('triangle', this.mtof(this.deg(T, ch + k, 0)), t, sd * 1.2, 0.025, 0.01, tr.bus)); }
+    if (T.flavor === 'organ' && s8 === 0) { [0, 2, 4, 7].forEach(k => this.voice('sawtooth', this.mtof(this.deg(T, ch + k, 0)), t, sd * 8, 0.008, sd * 2, tr.bus)); if (bar % 2 === 0) this.bell(this.mtof(this.deg(T, ch, -1)), t, sd * 10, 0.07, tr.bus); }
     if (T.arp === 3) { const n = [0, 2, 4, 7, 9, 7, 4, 2][s8]; this.bell(this.mtof(this.deg(T, ch + n, 2)), t, sd * 4, 0.035, tr.bus); if (s8 % 2) this.bell(this.mtof(this.deg(T, ch + n + 2, 2)), t + sd / 2, sd * 3, 0.02, tr.bus); }
     if (T.drums) {
       if (s8 === 0 || s8 === 3 || (T.drums > 1 && s8 === 6) || (T.drums > 2 && s8 === 7)) this.kick(t, tr.bus);
