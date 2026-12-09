@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Roque Castel</title>
+<meta name="claude:search" content="Roque Castel est un prototype de jeu vidéo roguelike 2D en pixel art, jouable dans le navigateur. Un petit chevalier explore les cachots d'un château nocturne généré au hasard, combat rats, chauves-souris et squelettes, ouvre des coffres et affronte des boss. Ambiance sombre violette et vert émeraude, façon metroidvania, avec clavier, manette ou boutons tactiles.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un jeu sombre et nocturne, présenté comme une borne d'arcade dans la nuit
+   IDEA: le cadre d'un vieux vitrail de château autour de l'écran de jeu
+   PICTURE: le jeu lui-même, plein écran
+   COLOUR and TYPE: violet nuit, vert émeraude, Pixelify Sans
+   LAYOUT: jeu centré, boutons tactiles dans les coins sur téléphone */
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#07060f;color:#cfc8f0;font-family:"Pixelify Sans",monospace;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#game{position:fixed;inset:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#game canvas{image-rendering:pixelated}
+#loading{position:fixed;inset:0;display:grid;place-items:center;font-size:20px;color:#6ff7d0;letter-spacing:.05em}
+#touch{display:none}
+body.touch #touch{display:block}
+#touch button{position:fixed;font:600 15px "Pixelify Sans",monospace;color:#e9e2ff;background:rgba(34,26,56,.55);border:2px solid rgba(111,247,208,.45);border-radius:50%;width:64px;height:64px;padding:0;touch-action:none;outline:none}
+#touch button.on{background:rgba(111,247,208,.45);color:#07060f}
+#touch .l{left:calc(14px + env(safe-area-inset-left));bottom:calc(30px + env(safe-area-inset-bottom))}
+#touch .r{left:calc(92px + env(safe-area-inset-left));bottom:calc(30px + env(safe-area-inset-bottom))}
+#touch .d{left:calc(53px + env(safe-area-inset-left));bottom:calc(100px + env(safe-area-inset-bottom));width:52px;height:52px}
+#touch .j{right:calc(14px + env(safe-area-inset-right));bottom:calc(84px + env(safe-area-inset-bottom));width:70px;height:70px}
+#touch .a{right:calc(92px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));width:70px;height:70px}
+#touch .o{right:calc(14px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));width:56px;height:56px;font-size:12px}
+#touch .p{left:50%;margin-left:-22px;top:calc(8px + env(safe-area-inset-top));width:44px;height:44px;border-radius:10px;font-size:13px}
+body.touch::before{content:'Tourne ton téléphone pour jouer en grand';position:fixed;top:calc(70px + env(safe-area-inset-top));left:0;right:0;text-align:center;color:#8f86b8;font-size:15px;display:none}
+@media (orientation:portrait){body.touch::before{display:block}#touch .l,#touch .r,#touch .a,#touch .o{bottom:calc(60px + env(safe-area-inset-bottom))}#touch .d{bottom:calc(132px + env(safe-area-inset-bottom))}#touch .j{bottom:calc(140px + env(safe-area-inset-bottom))}}
+</style>
+</head>
+<body>
+<div id="loading">Roque Castel…</div>
+<div id="game"></div>
+<div id="touch" aria-label="Commandes tactiles">
+  <button class="l" data-k="left" aria-label="Gauche">◀</button>
+  <button class="r" data-k="right" aria-label="Droite">▶</button>
+  <button class="d" data-k="down" aria-label="Bas">▼</button>
+  <button class="a" data-k="attack">Épée</button>
+  <button class="j" data-k="jump">Saut</button>
+  <button class="o" data-k="roll">Roulade</button>
+  <button class="p" data-k="pause" aria-label="Pause">❚❚</button>
+</div>
+<script src="js/phaser.min.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/world.js"></script>
+<script src="js/player.js"></script>
+<script src="js/game.js"></script>
+<script src="js/scenes.js"></script>
+</body>
+</html>

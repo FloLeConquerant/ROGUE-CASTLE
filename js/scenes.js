@@ -1,0 +1,383 @@
+// Roque Castel — écrans : chargement, accueil, entrée du château, interface, pause, mort, victoire
+'use strict';
+class Menu {
+  constructor(scene, x, y, items, o = {}) {
+    Object.assign(this, { s: scene, x, y, items, sel: 0, texts: [], gap: o.gap || 16, size: o.size || 10, res: o.res || 3 });
+    this.build();
+  }
+  build() {
+    this.texts.forEach(t => t.destroy()); this.texts = [];
+    this.vis = this.items.filter(i => !i.hide || !i.hide());
+    if (this.sel >= this.vis.length) this.sel = 0;
+    this.vis.forEach((it, i) => {
+      const t = this.s.add.text(this.x, this.y + i * this.gap, '', { fontFamily: FONT, fontSize: this.size + 'px', color: '#cfc8f0', stroke: '#0b0a14', strokeThickness: 3, padding: { x: 12, y: 3 } })
+        .setOrigin(0.5).setResolution(this.res).setDepth(60).setInteractive({ useHandCursor: true });
+      t.on('pointerdown', () => { this.sel = i; this.fire(); });
+      t.on('pointerover', () => { this.sel = i; this.refresh(); });
+      this.texts.push(t);
+    });
+    this.refresh();
+  }
+  refresh() {
+    this.texts.forEach((t, i) => {
+      const it = this.vis[i], label = typeof it.label === 'function' ? it.label() : it.label;
+      t.setText(i === this.sel ? '› ' + label + ' ‹' : label).setColor(i === this.sel ? '#6ff7d0' : '#cfc8f0');
+    });
+  }
+  update(c) {
+    const n = this.vis.length;
+    if (c.pressed('up')) { this.sel = (this.sel + n - 1) % n; Snd.sfx('select'); this.refresh(); }
+    if (c.pressed('down')) { this.sel = (this.sel + 1) % n; Snd.sfx('select'); this.refresh(); }
+    if (c.pressed('confirm')) this.fire();
+  }
+  fire() {
+    Snd.init(); Snd.sfx('confirm');
+    const it = this.vis[this.sel]; it.act();
+    if (this.texts[0] && this.texts[0].active) this.refresh();
+  }
+}
+
+class BootScene extends Phaser.Scene {
+  constructor() { super('Boot'); }
+  create() {
+    makeAllTextures(this);
+    Save.load(); Snd.on = Save.data.sound;
+    const go = () => { const l = document.getElementById('loading'); if (l) l.remove(); this.scene.start('Title'); };
+    if (document.fonts && document.fonts.load) Promise.race([document.fonts.load('16px "Pixelify Sans"'), new Promise(r => setTimeout(r, 2500))]).then(go, go);
+    else go();
+  }
+}
+
+class TitleScene extends Phaser.Scene {
+  constructor() { super('Title'); }
+  create() {
+    this.ctl = new Ctl(this); this.ctl.prime();
+    const cam = this.cameras.main; cam.setZoom(2).setBounds(0, 0, 480, 270);
+    this.add.image(0, 0, 'titlebg').setOrigin(0);
+    this.cl = this.add.tileSprite(0, 20, 480, 90, 'clouds').setOrigin(0).setAlpha(0.8);
+    // fenêtres qui s'allument
+    this.wins = [];
+    for (let i = 0; i < 6; i++) { const g = this.add.image(196 + Math.random() * 100, 90 + Math.random() * 80, 'glow').setTint(0xffb347).setScale(0.25).setAlpha(0).setBlendMode('ADD'); this.wins.push(g); }
+    this.time.addEvent({ delay: 900, loop: true, callback: () => { const g = pick(Math.random, this.wins); this.tweens.add({ targets: g, alpha: { from: 0, to: 0.9 }, duration: 600, yoyo: true, hold: 900 }); } });
+    this.add.particles(0, 0, 'px', { emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(100, 190, 280, 80) }, lifespan: 4000, speedY: { min: -12, max: -4 }, speedX: { min: -4, max: 4 }, scale: { start: 0.6, end: 0 }, alpha: { start: 0.8, end: 0 }, tint: 0x6ff7d0, frequency: 120, blendMode: 'ADD' });
+    const title = this.add.text(240, 46, 'Roque Castel', { fontFamily: FONT, fontSize: '40px', color: '#e9e2ff', stroke: '#1a0f38', strokeThickness: 6 }).setOrigin(0.5).setResolution(3);
+    title.setShadow(0, 0, '#3ee0b0', 10, true, true);
+    this.tweens.add({ targets: title, y: 50, duration: 2200, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    this.add.text(240, 74, 'Un petit chevalier, un immense château', { fontFamily: FONT, fontSize: '9px', color: '#b9b0e0', stroke: '#0b0a14', strokeThickness: 3 }).setOrigin(0.5).setResolution(3);
+    const d = Save.data;
+    this.confirmNew = 0; this.confirmReset = 0;
+    this.menu = new Menu(this, 240, 186, [
+      { label: () => 'Continuer — étage ' + (d.run ? d.run.floor : 1), hide: () => !d.run, act: () => this.startRun() },
+      { label: () => d.run ? (this.confirmNew ? 'Abandonner la partie ? Confirme' : 'Nouvelle partie') : 'Jouer', act: () => {
+        if (d.run && !this.confirmNew) { this.confirmNew = 1; this.time.delayedCall(3000, () => { this.confirmNew = 0; this.menu.refresh(); }); return; }
+        if (d.run) { d.run = null; Save.save(); }
+        this.cameras.main.fadeOut(400, 0, 0, 0); this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Hub'));
+      } },
+      { label: () => 'Son : ' + (Snd.on ? 'oui' : 'non'), act: () => { Snd.setOn(!Snd.on); d.sound = Snd.on; Save.save(); } },
+      { label: () => this.confirmReset ? 'Tout effacer ? Confirme' : 'Recommencer à zéro', act: () => {
+        if (!this.confirmReset) { this.confirmReset = 1; this.time.delayedCall(3000, () => { this.confirmReset = 0; this.menu.refresh(); }); return; }
+        Save.reset(); this.scene.restart();
+      } }
+    ], { gap: 15, size: 11 });
+    const touch = document.body.classList.contains('touch');
+    this.add.text(240, 260, touch ? 'Touchez un choix pour commencer' : 'Flèches : bouger · ↑ : sauter · X : épée · C : roulade · Échap : carte', { fontFamily: FONT, fontSize: '7px', color: '#8f86b8' }).setOrigin(0.5).setResolution(3);
+    if (d.coins || d.deaths) this.add.text(8, 8, d.coins + ' pièces · ' + d.deaths + ' morts' + (d.wins ? ' · ' + d.wins + ' victoire' + (d.wins > 1 ? 's' : '') : ''), { fontFamily: FONT, fontSize: '7px', color: '#8f86b8' }).setResolution(3);
+    Snd.play('title');
+    cam.fadeIn(500, 0, 0, 0);
+  }
+  startRun() {
+    this.cameras.main.fadeOut(400, 0, 0, 0);
+    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Game'));
+  }
+  update(t, dl) { this.ctl.update(); this.menu.update(this.ctl); this.cl.tilePositionX += dl * 0.004; }
+}
+
+class HubScene extends Phaser.Scene {
+  constructor() { super('Hub'); }
+  create() {
+    this.ctl = new Ctl(this); this.ctl.prime();
+    const cam = this.cameras.main; cam.setZoom(2).setBounds(0, 0, 480, 270);
+    this.add.image(0, 0, 'hubbg').setOrigin(0);
+    this.add.tileSprite(0, 20, 480, 90, 'clouds').setOrigin(0).setAlpha(0.6);
+    // lumières
+    [[132, 180, 0xffb347, 0.6, 1.4], [432, 200, 0xffb347, 0.5, 3], [392, 190, 0x3ee0b0, 0.4, 1.2], [474, 190, 0x3ee0b0, 0.4, 1.2]].forEach(([x, y, c, a, s]) => {
+      const g = this.add.image(x, y, 'glow').setTint(c).setAlpha(a).setScale(s).setBlendMode('ADD').setDepth(25);
+      this.tweens.add({ targets: g, alpha: a * 0.7, duration: 300 + Math.random() * 300, yoyo: true, repeat: -1 });
+    });
+    this.add.image(132, 180, 'flame').setDepth(5);
+    this.add.image(392, 190, 'gflame').setScale(1.4).setDepth(5); this.add.image(474, 190, 'gflame').setScale(1.4).setDepth(5);
+    // marchand derrière son comptoir
+    this.merchant = this.add.image(112, 207, 'merchant').setOrigin(0.5, 1).setScale(1.3).setDepth(6);
+    this.tweens.add({ targets: this.merchant, y: 206, duration: 900, yoyo: true, repeat: -1 });
+    const gfx = this.add.graphics().setDepth(7);
+    gfx.fillStyle(0x8a5a3a).fillRect(18, 202, 132, 5); gfx.fillStyle(0x5b3b2a).fillRect(20, 207, 128, 33);
+    gfx.fillStyle(0x3a2418); for (let x = 24; x < 146; x += 14) gfx.fillRect(x, 210, 2, 30);
+    this.add.text(84, 176, "L'Échoppe", { fontFamily: FONT, fontSize: '8px', color: '#ffd76a', stroke: '#0b0a14', strokeThickness: 3 }).setOrigin(0.5).setResolution(3).setDepth(8);
+    // sol
+    const ground = this.add.rectangle(240, 255, 520, 30).setVisible(false); this.physics.add.existing(ground, true);
+    const d = Save.data;
+    // offres du jour
+    const owned = d.pending.slice();
+    const offers = shuffle(Math.random, availableUpgrades(owned).filter(k => !(UPG[k].weapon && owned.some(o => UPG[o].weapon)))).slice(0, 3);
+    this.items = offers.map((id, i) => {
+      const x = 38 + i * 26, u = UPG[id];
+      const s = this.add.image(x, 194, 'gem').setTint(u.c).setDepth(9);
+      this.tweens.add({ targets: s, y: 191, duration: 700 + i * 90, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+      const pt = this.add.text(x, 210, u.p + '', { fontFamily: FONT, fontSize: '7px', color: '#ffd76a', stroke: '#0b0a14', strokeThickness: 2 }).setOrigin(0.5, 0).setResolution(3).setDepth(9);
+      return { id, s, pt, x, sold: false };
+    });
+    this.tip = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '8px', color: '#efeaff', backgroundColor: '#0b0a14dd', padding: { x: 4, y: 3 }, align: 'center', wordWrap: { width: 160 } }).setOrigin(0.5, 1).setResolution(3).setDepth(40).setVisible(false);
+    // panneau d'infos
+    this.add.image(14, 14, 'coin').setScale(1.5).setDepth(40);
+    this.coinT = this.add.text(24, 8, '', { fontFamily: FONT, fontSize: '10px', color: '#ffd76a', stroke: '#0b0a14', strokeThickness: 3 }).setResolution(3).setDepth(40);
+    this.infoT = this.add.text(8, 22, '', { fontFamily: FONT, fontSize: '7px', color: '#b9b0e0', stroke: '#0b0a14', strokeThickness: 2 }).setResolution(3).setDepth(40);
+    this.add.text(432, 140, 'Entrer →', { fontFamily: FONT, fontSize: '8px', color: '#ffe2a8', stroke: '#0b0a14', strokeThickness: 3 }).setOrigin(0.5).setResolution(3).setDepth(40);
+    this.initPlayer(200, 228);
+    this.physics.add.collider(this.player, ground);
+    this.bubbleT = null;
+    this.time.delayedCall(700, () => this.say(this.greeting()));
+    this.nearT = 0;
+    Snd.play('hub');
+    if (!d.intro) {
+      d.intro = true; Save.save();
+      const box = this.add.text(240, 70, "On raconte tant de légendes sur ce château…\nLe lieu le plus mystique et le plus étrange du monde.\nToi, petit chevalier, tu veux le voir de tes propres yeux.", { fontFamily: FONT, fontSize: '9px', color: '#efeaff', backgroundColor: '#0b0a14cc', padding: { x: 8, y: 6 }, align: 'center', lineSpacing: 3 }).setOrigin(0.5).setResolution(3).setDepth(50);
+      this.time.delayedCall(7000, () => this.tweens.add({ targets: box, alpha: 0, duration: 800, onComplete: () => box.destroy() }));
+    }
+    cam.fadeIn(500, 0, 0, 0);
+  }
+  greeting() {
+    const d = Save.data, L = LINES;
+    if (d.justWon) { d.justWon = false; Save.save(); return pick(Math.random, L.merchantWin); }
+    if (!d.deaths) return pick(Math.random, Math.random() < 0.6 ? L.merchantFirst : L.merchant);
+    if (d.lastDeath && Math.random() < 0.75) {
+      if (d.lastDeath.boss && Math.random() < 0.5) return fill(pick(Math.random, L.merchantBoss), { b: d.lastDeath.by });
+      return fill(pick(Math.random, L.merchantDead), { n: d.deaths, f: d.lastDeath.floor });
+    }
+    return pick(Math.random, L.merchant);
+  }
+  say(text) {
+    if (this.bubbleT) this.bubbleT.destroy();
+    const t = this.bubbleT = this.add.text(112, 168, text, { fontFamily: FONT, fontSize: '8px', color: '#efeaff', backgroundColor: '#0b0a14dd', padding: { x: 4, y: 3 }, wordWrap: { width: 150 }, align: 'center' }).setOrigin(0.5, 1).setResolution(3).setDepth(45);
+    t.x = Math.max(t.width / 2 + 4, 112);
+    Snd.sfx('talk'); this.time.delayedCall(80, () => Snd.sfx('talk'));
+    this.sayT = 4.5;
+  }
+  update(time, delta) {
+    const dt = Math.min(delta, 50) / 1000, d = Save.data, p = this.player;
+    this.ctl.update();
+    if (this.ctl.pressed('pause')) { this.scene.pause(); this.scene.launch('Pause', { hub: true }); return; }
+    // achat
+    const it = this.items.find(i => !i.sold && Math.abs(p.x - i.x) < 12);
+    if (it) {
+      const u = UPG[it.id];
+      if (this.bubbleT) { this.bubbleT.destroy(); this.bubbleT = null; }
+      if (!(this.tipHold > 0)) this.tip.setText(u.n + '\n' + u.d + '\n' + u.p + ' pièces · ' + (document.body.classList.contains('touch') ? 'Épée' : 'X') + ' : acheter').setPosition(Math.max(84, it.x), 186).setVisible(true);
+      if (this.ctl.pressed('attack')) {
+        if (d.coins >= u.p) {
+          d.coins -= u.p; d.pending.push(it.id); it.sold = true; Save.save();
+          Snd.sfx('buy'); this.tweens.add({ targets: it.s, y: p.y, x: p.x, alpha: 0, duration: 350 }); it.pt.destroy();
+          this.say(pick(Math.random, LINES.buy));
+        } else { Snd.sfx('deny'); this.tip.setText(pick(Math.random, LINES.broke)); this.tipHold = 1.5; }
+      }
+    } else this.tip.setVisible(false);
+    this.tipHold = (this.tipHold || 0) - dt;
+    this.updatePlayer(dt);
+    if (p.x < 8) p.x = 8;
+    if (p.x > 440) { this.enter(); }
+    if (this.sayT > 0) { this.sayT -= dt; if (this.sayT <= 0 && this.bubbleT) { this.bubbleT.destroy(); this.bubbleT = null; } }
+    if (p.x < 170) { this.nearT -= dt; if (this.nearT <= 0 && !this.bubbleT) { this.say(pick(Math.random, LINES.merchant)); this.nearT = 9; } }
+    this.coinT.setText(d.coins + '');
+    const pend = d.pending.map(k => UPG[k].n).join(', ');
+    this.infoT.setText('Morts : ' + d.deaths + (d.best ? ' · Record : étage ' + d.best : '') + (pend ? '\nPour cette partie : ' + pend : ''));
+  }
+  enter() {
+    if (this.entering) return; this.entering = true;
+    const d = Save.data; let weapon = 'epee'; const ups = [];
+    d.pending.forEach(u => { if (UPG[u].weapon) weapon = u; else ups.push(u); });
+    const mh = 3 + ups.filter(u => u === 'coeur').length;
+    d.run = { seed: (Math.random() * 1e9) | 0, floor: 1, hearts: mh, maxHearts: mh, ups, weapon, room: 0, entry: 'start', rooms: {} };
+    d.pending = []; Save.save();
+    Snd.sfx('door');
+    this.cameras.main.fadeOut(500, 0, 0, 0);
+    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Game'));
+  }
+}
+Object.assign(HubScene.prototype, PlayerMixin);
+
+class UIScene extends Phaser.Scene {
+  constructor() { super('UI'); }
+  create() {
+    this.add.image(0, 0, 'vignette').setOrigin(0).setScale(2).setAlpha(0.9);
+    this.hearts = [];
+    this.add.image(30, 70, 'coin').setScale(3);
+    this.coinT = this.add.text(46, 58, '', { fontFamily: FONT, fontSize: '20px', color: '#ffd76a', stroke: '#0b0a14', strokeThickness: 4 });
+    this.floorT = this.add.text(20, 88, '', { fontFamily: FONT, fontSize: '14px', color: '#b9b0e0', stroke: '#0b0a14', strokeThickness: 3 });
+    this.mapG = this.add.graphics();
+    this.bossG = this.add.graphics();
+    this.bossT = this.add.text(480, 478, '', { fontFamily: FONT, fontSize: '18px', color: '#ffdddd', stroke: '#0b0a14', strokeThickness: 4 }).setOrigin(0.5, 1);
+    this.banT = this.add.text(480, 150, '', { fontFamily: FONT, fontSize: '36px', color: '#efeaff', stroke: '#0b0a14', strokeThickness: 6, align: 'center' }).setOrigin(0.5).setAlpha(0);
+    this.banS = this.add.text(480, 190, '', { fontFamily: FONT, fontSize: '18px', color: '#6ff7d0', stroke: '#0b0a14', strokeThickness: 4, align: 'center' }).setOrigin(0.5).setAlpha(0);
+    this.banT.setShadow(0, 0, '#3ee0b0', 12, true, true);
+    const onBanner = (a, b) => this.banner(a, b);
+    this.game.events.on('banner', onBanner);
+    this.events.once('shutdown', () => this.game.events.off('banner', onBanner));
+    this.key = '';
+  }
+  banner(a, b) {
+    this.tweens.killTweensOf([this.banT, this.banS]);
+    this.banT.setText(a).setAlpha(0).setY(160); this.banS.setText(b || '').setAlpha(0);
+    this.tweens.add({ targets: [this.banT, this.banS], alpha: 1, duration: 300 });
+    this.tweens.add({ targets: this.banT, y: 150, duration: 300 });
+    this.tweens.add({ targets: [this.banT, this.banS], alpha: 0, delay: 2300, duration: 600 });
+  }
+  update() {
+    const run = Save.data.run; if (!run) return;
+    if (this.hk !== run.hearts + '/' + run.maxHearts) {
+      this.hk = run.hearts + '/' + run.maxHearts;
+      this.hearts.forEach(h => h.destroy());
+      this.hearts = [];
+      for (let i = 0; i < run.maxHearts; i++) this.hearts.push(this.add.image(30 + i * 32, 30, i < run.hearts ? 'heart' : 'heartE').setScale(3));
+    }
+    this.coinT.setText(Save.data.coins + '');
+    this.floorT.setText('Les Cachots · étage ' + run.floor);
+    const key = run.floor + ':' + run.room + ':' + Object.keys(run.rooms).length;
+    if (key !== this.key) { this.key = key; drawMap(this.mapG, run, 960 - 92, 64, 18, 12, 6, 76, 50); }
+    const b = this.registry.get('boss');
+    this.bossG.clear(); this.bossT.setText('');
+    if (b) {
+      this.bossG.fillStyle(0x0b0a14, 0.85).fillRect(230, 484, 500, 18);
+      this.bossG.fillStyle(0x5a1020).fillRect(234, 488, 492, 10);
+      this.bossG.fillStyle(0xff3b3b).fillRect(234, 488, 492 * Math.max(0, b.hp / b.max), 10);
+      this.bossT.setText(b.name);
+    }
+  }
+}
+
+// Carte : se révèle salle par salle
+function drawMap(g, run, cx, cy, cw, ch, gap, halfW, halfH) {
+  g.clear();
+  const fl = genFloor(run.seed, run.floor), cur = fl.rooms[run.room];
+  g.fillStyle(0x0b0a14, 0.7).fillRect(cx - halfW, cy - halfH, halfW * 2, halfH * 2);
+  g.lineStyle(2, 0x51497a, 0.9).strokeRect(cx - halfW, cy - halfH, halfW * 2, halfH * 2);
+  const pos = r => [cx + (r.gx - cur.gx) * (cw + gap), cy + (r.gy - cur.gy) * (ch + gap)];
+  const inside = (x, y) => x > cx - halfW + cw / 2 && x < cx + halfW - cw / 2 && y > cy - halfH + ch / 2 && y < cy + halfH - ch / 2;
+  const seen = r => run.rooms[r.id] && run.rooms[r.id].v;
+  const known = new Set();
+  fl.rooms.forEach(r => { if (seen(r)) { known.add(r.id); Object.values(r.ex).forEach(n => known.add(n)); } });
+  fl.rooms.forEach(r => {
+    if (!seen(r)) return;
+    const [x, y] = pos(r);
+    for (const d in r.ex) {
+      const n = fl.rooms[r.ex[d]], [nx, ny] = pos(n);
+      if (inside(x, y) && inside(nx, ny)) g.lineStyle(2, 0x51497a).lineBetween(x, y, nx, ny);
+    }
+  });
+  fl.rooms.forEach(r => {
+    if (!known.has(r.id)) return;
+    const [x, y] = pos(r); if (!inside(x, y)) return;
+    if (seen(r)) {
+      g.fillStyle(r.id === cur.id ? 0x6ff7d0 : 0x3a3358).fillRect(x - cw / 2, y - ch / 2, cw, ch);
+      g.lineStyle(1, 0x8178b0).strokeRect(x - cw / 2, y - ch / 2, cw, ch);
+      if (r.type === 'safe') g.fillStyle(0xffb347).fillCircle(x, y, Math.min(cw, ch) / 4);
+      if (r.type === 'boss') g.fillStyle(0xff3b3b).fillCircle(x, y, Math.min(cw, ch) / 3);
+    } else { g.fillStyle(0x16121f).fillRect(x - cw / 2, y - ch / 2, cw, ch); g.lineStyle(1, 0x51497a, 0.8).strokeRect(x - cw / 2, y - ch / 2, cw, ch); }
+  });
+}
+
+class PauseScene extends Phaser.Scene {
+  constructor() { super('Pause'); }
+  init(data) { this.hub = data && data.hub; }
+  create() {
+    this.ctl = new Ctl(this); this.ctl.prime();
+    this.add.rectangle(480, 270, 960, 540, 0x07060f, 0.85);
+    this.add.text(480, 40, 'Pause', { fontFamily: FONT, fontSize: '32px', color: '#efeaff' }).setOrigin(0.5);
+    const run = Save.data.run;
+    if (run && !this.hub) {
+      const g = this.add.graphics(); drawMap(g, run, 330, 230, 34, 22, 10, 270, 150);
+      const ups = run.ups.map(k => UPG[k].n);
+      const tx = 'Arme : ' + WEAPONS[run.weapon].n + '\n\n' + (ups.length ? 'Améliorations :\n· ' + ups.join('\n· ') : 'Aucune amélioration pour l\'instant.\nOuvre des coffres !');
+      this.add.text(640, 90, tx, { fontFamily: FONT, fontSize: '16px', color: '#cfc8f0', lineSpacing: 4, wordWrap: { width: 300 } });
+      this.add.text(330, 400, 'Les Cachots · étage ' + run.floor + '   ■ toi  ● repos  ● boss', { fontFamily: FONT, fontSize: '14px', color: '#8f86b8' }).setOrigin(0.5);
+    }
+    this.menu = new Menu(this, 480, 440, [
+      { label: 'Reprendre', act: () => this.close() },
+      { label: () => 'Son : ' + (Snd.on ? 'oui' : 'non'), act: () => { Snd.setOn(!Snd.on); Save.data.sound = Snd.on; Save.save(); } },
+      { label: () => this.hub ? 'Retour à l\'accueil' : 'Quitter (la partie est gardée)', act: () => this.quit() }
+    ], { gap: 30, size: 20, res: 1 });
+  }
+  close() { this.scene.stop(); this.scene.resume(this.hub ? 'Hub' : 'Game'); }
+  quit() {
+    Save.save(); Snd.stop();
+    ['Game', 'UI', 'Hub'].forEach(k => { if (this.scene.isActive(k) || this.scene.isPaused(k)) this.scene.stop(k); });
+    this.scene.start('Title');
+  }
+  update() { this.ctl.update(); if (this.ctl.pressed('back')) return this.close(); this.menu.update(this.ctl); }
+}
+
+class DeathScene extends Phaser.Scene {
+  constructor() { super('Death'); }
+  init(d) { this.info = d; }
+  create() {
+    this.ctl = new Ctl(this); this.ctl.prime();
+    const d = Save.data;
+    this.add.rectangle(480, 270, 960, 540, 0x07060f);
+    const t = this.add.text(480, 170, 'Tu es tombé', { fontFamily: FONT, fontSize: '48px', color: '#ff5a6e', stroke: '#0b0a14', strokeThickness: 6 }).setOrigin(0.5).setAlpha(0);
+    this.add.text(480, 240, 'Étage ' + this.info.floor + ', vaincu par ' + this.info.by + '.', { fontFamily: FONT, fontSize: '20px', color: '#cfc8f0' }).setOrigin(0.5);
+    this.add.text(480, 280, 'Tes pièces sont sauves : ' + d.coins + '. Les améliorations de cette partie sont perdues.', { fontFamily: FONT, fontSize: '16px', color: '#ffd76a', wordWrap: { width: 800 }, align: 'center' }).setOrigin(0.5);
+    this.add.text(480, 330, 'Morts : ' + d.deaths + ' · Record : étage ' + d.best, { fontFamily: FONT, fontSize: '16px', color: '#8f86b8' }).setOrigin(0.5);
+    this.hint = this.add.text(480, 430, 'Appuie pour revenir devant le château', { fontFamily: FONT, fontSize: '18px', color: '#6ff7d0' }).setOrigin(0.5).setAlpha(0);
+    this.tweens.add({ targets: t, alpha: 1, duration: 800 });
+    this.ready = false;
+    this.time.delayedCall(1000, () => { this.ready = true; this.tweens.add({ targets: this.hint, alpha: 1, duration: 400, yoyo: true, repeat: -1, hold: 600 }); });
+    this.input.on('pointerdown', () => this.next());
+  }
+  next() { if (!this.ready) return; this.ready = false; this.scene.start('Hub'); }
+  update() { this.ctl.update(); if (this.ctl.pressed('confirm') || this.ctl.pressed('attack')) this.next(); }
+}
+
+class VictoryScene extends Phaser.Scene {
+  constructor() { super('Victory'); }
+  create() {
+    this.ctl = new Ctl(this); this.ctl.prime();
+    this.add.image(480, 270, 'titlebg').setScale(2).setAlpha(0.5);
+    this.add.rectangle(480, 270, 960, 540, 0x07060f, 0.55);
+    const t = this.add.text(480, 140, 'Le Geôlier est vaincu !', { fontFamily: FONT, fontSize: '44px', color: '#efeaff', stroke: '#0b0a14', strokeThickness: 6 }).setOrigin(0.5);
+    t.setShadow(0, 0, '#3ee0b0', 14, true, true);
+    this.add.text(480, 240, 'Palier 2 débloqué : tes prochaines parties iront jusqu\'à l\'étage 20.\nLes Cuisines et Caves arrivent dans une prochaine version du prototype.', { fontFamily: FONT, fontSize: '18px', color: '#cfc8f0', align: 'center', lineSpacing: 6 }).setOrigin(0.5);
+    this.add.text(480, 320, 'Pièces : ' + Save.data.coins + ' · Victoires : ' + Save.data.wins, { fontFamily: FONT, fontSize: '18px', color: '#ffd76a' }).setOrigin(0.5);
+    const h = this.add.text(480, 430, 'Appuie pour revenir devant le château', { fontFamily: FONT, fontSize: '18px', color: '#6ff7d0' }).setOrigin(0.5);
+    this.tweens.add({ targets: h, alpha: 0.3, duration: 600, yoyo: true, repeat: -1 });
+    Snd.play('hub'); Snd.sfx('upgrade');
+    this.ready = false; this.time.delayedCall(1200, () => this.ready = true);
+    this.input.on('pointerdown', () => this.next());
+  }
+  next() { if (!this.ready) return; this.ready = false; this.scene.start('Hub'); }
+  update() { this.ctl.update(); if (this.ctl.pressed('confirm')) this.next(); }
+}
+
+// ---------- Lancement ----------
+(function () {
+  const touch = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+  if (touch) document.body.classList.add('touch');
+  document.querySelectorAll('#touch [data-k]').forEach(b => {
+    const k = b.dataset.k;
+    const on = e => { e.preventDefault(); Snd.init(); Touch[k] = 1; b.classList.add('on'); };
+    const off = e => { e.preventDefault(); Touch[k] = 0; b.classList.remove('on'); };
+    b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
+    b.addEventListener('contextmenu', e => e.preventDefault());
+  });
+  const unlock = () => Snd.init();
+  ['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, unlock, { passive: true }));
+  const persist = () => { if (Save.data) Save.save(); };
+  window.addEventListener('pagehide', persist);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
+  window.ROQUE = new Phaser.Game({
+    type: Phaser.AUTO, parent: 'game', width: 960, height: 540, backgroundColor: '#07060f',
+    pixelArt: true, roundPixels: true,
+    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+    physics: { default: 'arcade', arcade: { gravity: { y: 900 }, tileBias: 20, debug: false } },
+    input: { gamepad: true, activePointers: 3 },
+    audio: { noAudio: true },
+    scene: [BootScene, TitleScene, HubScene, GameScene, UIScene, PauseScene, DeathScene, VictoryScene]
+  });
+})();

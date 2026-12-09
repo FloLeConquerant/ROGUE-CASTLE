@@ -1,0 +1,216 @@
+// Roque Castel — sauvegarde, données, génération des étages, commandes
+'use strict';
+const TS = 16, RH = 17, FX = 240, FY = 135, FONT = '"Pixelify Sans", monospace';
+
+// ---------- Sauvegarde navigateur ----------
+const SAVE_KEY = 'roque-castel-save-v1';
+const Save = {
+  data: null,
+  fresh() { return { coins: 0, tier: 1, deaths: 0, lastDeath: null, best: 0, kills: 0, wins: 0, pending: [], run: null, sound: true, intro: false }; },
+  load() {
+    try { this.data = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { this.data = null; }
+    this.data = Object.assign(this.fresh(), this.data || {});
+    return this.data;
+  },
+  save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.data)); } catch (e) { } },
+  reset() { const s = this.data.sound; this.data = this.fresh(); this.data.sound = s; this.save(); }
+};
+
+// ---------- Hasard reproductible ----------
+function hashStr(...a) { let h = 2166136261 >>> 0; for (const v of a) { const s = String(v); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= 124; h = Math.imul(h, 16777619); } return h >>> 0; }
+const rngOf = (...a) => seeded(hashStr(...a));
+const ri = (R, a, b) => a + Math.floor(R() * (b - a + 1));
+const pick = (R, arr) => arr[Math.floor(R() * arr.length)];
+function shuffle(R, arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; }
+const DIRS = { L: [-1, 0], R: [1, 0], U: [0, -1], D: [0, 1] }, OPP = { L: 'R', R: 'L', U: 'D', D: 'U' };
+
+// ---------- Améliorations ----------
+const UPG = {
+  coeur: { n: 'Cœur de pierre', d: '+1 cœur maximum', p: 30, stack: 1, c: 0xff5a6e },
+  force: { n: 'Lame affûtée', d: '+50 % de dégâts', p: 35, stack: 1, c: 0xffb347 },
+  vif: { n: 'Poignet vif', d: 'Attaques plus rapides', p: 30, c: 0xffd76a },
+  roulade: { n: 'Bottes du fuyard', d: 'Roulade plus longue, plus souvent', p: 25, c: 0x7fd6ff },
+  double: { n: 'Ailes de chauve-souris', d: 'Double saut', p: 45, c: 0xc98fff },
+  accroche: { n: 'Gantelets griffus', d: 'Accroche aux murs et saut mural', p: 40, c: 0xc98fff },
+  lame: { n: 'Lame spectrale', d: 'Le 3e coup lance une lame fantôme', p: 50, c: 0x7fd6ff },
+  aimant: { n: 'Bourse du voleur', d: '+50 % de pièces, les attire', p: 20, c: 0xffd76a },
+  longue: { n: 'Épée longue', d: 'Arme : plus de portée et de dégâts, plus lente', p: 40, weapon: 1, c: 0xdfe4f5 },
+  dague: { n: 'Dague rapide', d: 'Arme : courte mais très rapide', p: 35, weapon: 1, c: 0xdfe4f5 }
+};
+const WEAPONS = {
+  epee: { n: 'Petite épée', dmg: 1, reach: 20, dur: 0.24 },
+  longue: { n: 'Épée longue', dmg: 1.6, reach: 28, dur: 0.34 },
+  dague: { n: 'Dague rapide', dmg: 0.7, reach: 15, dur: 0.15 }
+};
+function availableUpgrades(owned) {
+  return Object.keys(UPG).filter(k => UPG[k].stack || !owned.includes(k));
+}
+
+// ---------- Répliques ----------
+const LINES = {
+  merchantFirst: ["Un nouveau curieux ! Bienvenue devant le château le plus mystique du monde.", "Tout le monde veut voir ce château. Et tout le monde passe devant mon échoppe."],
+  merchant: ["Bon courage, petit. Tu en auras besoin.", "Approche ! Tout le monde veut voir le château. Moi, je veux voir ta bourse.", "Les légendes sont vraies. Enfin, la plupart.", "Je n'entre jamais là-dedans. Je ne suis pas fou, je suis commerçant.", "Prix d'ami. Enfin, d'ami qui paie.", "Un conseil gratuit : frappe les murs fissurés. Les autres conseils sont payants.", "Tu as une tête à acheter quelque chose.", "Les rats du premier étage ? Des amours. Sauf quand ils mordent.", "Le château change chaque nuit. Mes prix, eux, ne changent pas.", "On dit qu'il y a cinquante étages. Moi, j'en ai compté zéro."],
+  merchantDead: ["Ah, te revoilà.", "Déjà ta {n}e fois. Je commence à m'attacher.", "L'étage {f} ? Tu t'es bien débrouillé… pour un cadavre.", "Ta monnaie, elle, n'est pas morte. Elle est pour moi ?", "Encore toi ? Le château ne te lâche pas, hein.", "{n} morts. Moi je compte, c'est mon métier.", "Tiens, tu as encore toutes tes jambes. C'est bon signe.", "Tu reviens toujours. C'est ce que j'aime chez mes clients.", "On ressort en un seul morceau, cette fois ?"],
+  merchantBoss: ["Encore {b} ? Il doit te reconnaître, maintenant.", "{b} t'a eu ? Il a mauvais caractère, celui-là."],
+  merchantWin: ["Le Geôlier est tombé ?! Les affaires vont reprendre là-haut !", "Tu as battu le Geôlier. Je savais que j'avais raison de te faire crédit. Enfin, presque."],
+  buy: ["Bon choix.", "Ça te va à ravir.", "Pas de remboursement, hein.", "Excellent. Pour moi surtout.", "Prends-en soin. Ou pas, tu reviendras en racheter."],
+  broke: ["Reviens avec des pièces, petit.", "Ta bourse sonne creux.", "Ici, on paie. On ne rêve pas."],
+  prisoner: ["Tu montes ? Personne ne redescend, tu sais.", "J'étais chevalier, moi aussi. Avant.", "Le Geôlier compte ses clés chaque nuit. Il en manque toujours une.", "Tu n'aurais pas une miette de pain ?", "Les rats ici sont plus gros que mon chien. Que mon ancien chien.", "Ne te fie pas aux murs. Certains sont creux.", "J'entends des pas là-haut. Toujours les mêmes pas.", "On m'a enfermé pour avoir posé trop de questions. Comme toi.", "Le marchand dehors ? Il m'a vendu une épée en bois.", "Frappe les murs fissurés, petit. Le château cache ses trésors.", "Combien d'étages ? Personne n'a jamais compté jusqu'au bout.", "Mes chaînes et moi, on est devenus amis.", "Repose-toi. Ici, les monstres n'entrent pas. Personne ne sait pourquoi.", "Il y a un chevalier noir tout en haut. Il te ressemble, d'ailleurs.", "J'ai vu passer cent curieux comme toi. Tu es le plus petit.", "La flamme verte soigne. Ne me demande pas comment."]
+};
+function fill(s, o) { return s.replace(/\{(\w)\}/g, (m, k) => o[k] !== undefined ? o[k] : m); }
+
+// ---------- Génération d'un étage ----------
+const FLOORS = {};
+function bfs(rooms, start) {
+  const dist = {}; dist[start] = 0; const q = [start];
+  while (q.length) { const id = q.shift(); for (const d in rooms[id].ex) { const n = rooms[id].ex[d]; if (dist[n] === undefined) { dist[n] = dist[id] + 1; q.push(n); } } }
+  return dist;
+}
+function genFloor(seed, floor) {
+  const key = seed + ':' + floor; if (FLOORS[key]) return FLOORS[key];
+  const R = rngOf(seed, floor, 'layout');
+  const target = 8 + ri(R, 0, 2);
+  const rooms = [], at = {};
+  const add = (gx, gy) => { const r = { id: rooms.length, gx, gy, ex: {}, type: 'combat' }; rooms.push(r); at[gx + ',' + gy] = r; return r; };
+  add(0, 0).type = 'start';
+  let guard = 0;
+  while (rooms.length < target && guard++ < 800) {
+    const base = R() < 0.6 ? rooms[rooms.length - 1] : pick(R, rooms);
+    const d = R() < 0.66 ? (R() < 0.55 ? 'R' : 'L') : (R() < 0.5 ? 'U' : 'D');
+    const nx = base.gx + DIRS[d][0], ny = base.gy + DIRS[d][1];
+    if (at[nx + ',' + ny] || Math.abs(ny) > 3) continue;
+    const r = add(nx, ny); base.ex[d] = r.id; r.ex[OPP[d]] = base.id;
+  }
+  for (const r of rooms) for (const d of ['R', 'D']) {
+    const n = at[(r.gx + DIRS[d][0]) + ',' + (r.gy + DIRS[d][1])];
+    if (n && r.ex[d] === undefined && R() < 0.2) { r.ex[d] = n.id; n.ex[OPP[d]] = r.id; }
+  }
+  const dist = bfs(rooms, 0);
+  const order = rooms.slice().sort((a, b) => dist[b.id] - dist[a.id]);
+  let boss = null;
+  for (const r of order) {
+    if (r.id === 0) continue;
+    for (const d of (R() < 0.5 ? ['R', 'L'] : ['L', 'R'])) {
+      const nx = r.gx + DIRS[d][0];
+      if (!at[nx + ',' + r.gy]) { boss = add(nx, r.gy); boss.type = 'boss'; r.ex[d] = boss.id; boss.ex[OPP[d]] = r.id; break; }
+    }
+    if (boss) break;
+  }
+  const dist2 = bfs(rooms, 0);
+  const cands = rooms.filter(r => r.type === 'combat').sort((a, b) => Math.abs(dist2[a.id] - 4) - Math.abs(dist2[b.id] - 4));
+  if (cands[0]) cands[0].type = 'safe';
+  shuffle(R, rooms.filter(r => r.type === 'combat')).slice(0, 2).forEach(r => r.type = 'chest');
+  for (const r of rooms) {
+    r.w = r.type === 'start' || r.type === 'safe' ? 30 : r.type === 'boss' ? 36 : r.type === 'chest' ? pick(R, [30, 40]) : pick(R, [30, 40, 50, 60]);
+    r.dist = dist2[r.id];
+  }
+  return FLOORS[key] = { rooms, seed, floor, bossKind: floor % 10 === 0 ? 'geolier' : (R() < 0.5 ? 'ratroi' : 'bourreau') };
+}
+
+// ---------- Construction d'une salle ----------
+function buildRoom(fl, room) {
+  const R = rngOf(fl.seed, fl.floor, room.id, 'room');
+  const w = room.w, h = RH, g = [];
+  for (let y = 0; y < h; y++) g.push(new Array(w).fill(-1));
+  for (let x = 0; x < w; x++) { g[0][x] = 0; g[15][x] = 0; g[16][x] = 0; }
+  for (let y = 0; y < h; y++) { g[y][0] = 0; g[y][w - 1] = 0; }
+  const cx = Math.floor(w / 2), ex = room.ex, f = fl.floor;
+  if (ex.L !== undefined) for (let y = 11; y <= 14; y++) g[y][0] = -1;
+  if (ex.R !== undefined) for (let y = 11; y <= 14; y++) g[y][w - 1] = -1;
+  if (ex.U !== undefined) for (let x = cx - 2; x <= cx + 1; x++) g[0][x] = -1;
+  if (ex.D !== undefined) for (let x = cx - 2; x <= cx + 1; x++) { g[15][x] = -1; g[16][x] = -1; }
+  const plat = (y, x0, x1) => { for (let x = Math.max(1, x0); x <= Math.min(w - 2, x1); x++) if (g[y][x] === -1) g[y][x] = 2; };
+  const reserved = x => x < 7 || x > w - 8 || (x >= cx - 6 && x <= cx + 5);
+  if (ex.U !== undefined) { plat(11, cx - 5, cx + 1); plat(7, cx - 1, cx + 5); plat(3, cx - 3, cx + 2); }
+  const info = { g, w, h, cx, enemies: [], chests: [], torches: [], npcs: [], breaks: [], decor: [], heal: null, niche: null };
+  const t = room.type;
+  if (t === 'boss') { plat(10, 5, 10); plat(10, w - 11, w - 6); plat(6, cx - 3, cx + 2); }
+  else if (t !== 'safe' && t !== 'start') {
+    const np = ri(R, 0, Math.floor(w / 15));
+    for (let i = 0; i < np; i++) {
+      const x = ri(R, 7, w - 9); if (reserved(x) || reserved(x + 1)) continue;
+      const ph = ri(R, 1, 2); for (let yy = 15 - ph; yy < 15; yy++) { g[yy][x] = 0; g[yy][x + 1] = 0; }
+    }
+    const npl = ri(R, 1, Math.max(1, Math.floor(w / 10)));
+    for (let i = 0; i < npl; i++) { const y = ri(R, 9, 11), len = ri(R, 3, 6), x = ri(R, 5, w - 6 - len); plat(y, x, x + len - 1); }
+    if (R() < 0.6) { const y = ri(R, 5, 7), len = ri(R, 3, 5), x = ri(R, 6, w - 7 - len); plat(y, x, x + len - 1); }
+  }
+  // Salle secrète derrière un mur fissuré
+  if (t !== 'boss' && t !== 'start' && R() < 0.45) {
+    const side = ex.L === undefined ? 'L' : (ex.R === undefined ? 'R' : null);
+    if (side) {
+      const x0 = side === 'L' ? 1 : w - 5, wall = side === 'L' ? 5 : w - 6;
+      for (let x = Math.min(x0, wall); x <= Math.max(x0 + 3, wall); x++) g[10][x] = 0;
+      for (let x = x0; x < x0 + 4; x++) for (let y = 11; y <= 14; y++) g[y][x] = -1;
+      for (let y = 11; y <= 14; y++) { g[y][wall] = -1; info.breaks.push({ x: wall, y }); }
+      const nx = (x0 + 2) * TS;
+      info.niche = { side, x: nx };
+      if (R() < 0.55) info.chests.push({ x: nx, y: 15 * TS, rare: true, coins: ri(R, 12, 20) + f * 2, item: 'up' });
+      else for (let i = 0; i < 6 + f; i++) info.decor.push({ coinPile: true, x: nx - 20 + R() * 40, y: 14 * TS });
+    }
+  }
+  // Ennemis
+  const groundSpot = () => {
+    for (let k = 0; k < 14; k++) { const x = ri(R, 8, w - 9); if (g[14][x] === -1 && g[13][x] === -1 && g[15][x] !== -1 && !(x >= cx - 2 && x <= cx + 1 && ex.D !== undefined)) return x; }
+    return null;
+  };
+  if (t === 'combat' || t === 'chest') {
+    let n = Math.min(9, 2 + Math.floor(f / 2) + Math.floor(w / 25) + ri(R, 0, 1));
+    if (t === 'chest') n = Math.max(1, n - 2);
+    for (let i = 0; i < n; i++) {
+      const r = R(), kind = r < 0.38 ? 'rat' : r < 0.66 ? 'bat' : 'skel';
+      if (kind === 'bat') info.enemies.push({ kind, x: ri(R, 7, w - 8) * TS + 8, y: 24 });
+      else { const x = groundSpot(); if (x !== null) info.enemies.push({ kind, x: x * TS + 8, y: 15 * TS - 12 }); }
+    }
+  }
+  if (t === 'chest' || (t === 'combat' && R() < 0.2)) {
+    let x = groundSpot(); if (x !== null) info.chests.push({ x: x * TS + 8, y: 15 * TS, rare: t === 'chest' && R() < 0.4, coins: ri(R, 6, 12) + f, item: R() < 0.55 ? 'up' : R() < 0.65 ? 'potion' : null });
+  }
+  if (t === 'safe') {
+    info.heal = { x: (cx + 5) * TS, y: 15 * TS };
+    const spots = shuffle(R, [4, 8, 12, cx + 9, cx + 12]).slice(0, ri(R, 2, 3));
+    spots.forEach(x => info.npcs.push({ x: x * TS + 8, y: 15 * TS, line: ri(R, 0, 99) }));
+  }
+  for (let x = 4; x < w - 4; x += ri(R, 6, 9)) if (g[9][x] === -1) info.torches.push({ x: x * TS + 8, y: 9 * TS });
+  for (let i = 0; i < Math.floor(w / 12); i++) info.decor.push({ k: 'window', x: ri(R, 2, w - 3) * TS, y: ri(R, 3, 6) * TS });
+  for (let i = 0; i < Math.floor(w / 10); i++) info.decor.push({ k: 'chain', x: ri(R, 2, w - 3) * TS + 6, y: TS, len: ri(R, 20, 70) });
+  for (let i = 0; i < Math.floor(w / 8); i++) { const x = ri(R, 2, w - 3); if (g[14][x] === -1 && g[15][x] !== -1) info.decor.push({ k: 'skull', x: x * TS + ri(R, 0, 10), y: 15 * TS - 3 }); }
+  // Tuiles de rendu : mousse sur le dessus, variantes
+  info.tiles = g.map((row, y) => row.map((v, x) => {
+    if (v !== 0) return v;
+    if (y > 0 && g[y - 1][x] === -1) return 1;
+    return R() < 0.15 ? 3 : 0;
+  }));
+  return info;
+}
+
+// ---------- Commandes : clavier, manette, tactile ----------
+const Touch = { left: 0, right: 0, up: 0, down: 0, jump: 0, attack: 0, roll: 0, pause: 0 };
+class Ctl {
+  constructor(scene) {
+    this.s = scene; this.prev = {}; this.cur = {};
+    const K = Phaser.Input.Keyboard.KeyCodes;
+    this.k = scene.input.keyboard.addKeys({ left: K.LEFT, right: K.RIGHT, up: K.UP, down: K.DOWN, x: K.X, j: K.J, c: K.C, k: K.K, space: K.SPACE, esc: K.ESC, p: K.P, enter: K.ENTER, shift: K.SHIFT }, false);
+  }
+  update() {
+    const k = this.k, gp = this.s.input.gamepad, pad = gp && gp.total ? gp.pad1 : null;
+    const bt = i => !!(pad && pad.buttons[i] && pad.buttons[i].pressed);
+    const ax = pad ? pad.leftStick.x : 0, ay = pad ? pad.leftStick.y : 0;
+    this.prev = this.cur;
+    const c = {
+      left: k.left.isDown || ax < -0.4 || bt(14) || !!Touch.left,
+      right: k.right.isDown || ax > 0.4 || bt(15) || !!Touch.right,
+      up: k.up.isDown || ay < -0.6 || bt(12) || !!Touch.up,
+      down: k.down.isDown || ay > 0.5 || bt(13) || !!Touch.down,
+      attack: k.x.isDown || k.j.isDown || bt(2) || bt(3) || !!Touch.attack,
+      roll: k.c.isDown || k.k.isDown || k.shift.isDown || bt(1) || bt(5) || bt(7) || !!Touch.roll,
+      pause: k.esc.isDown || k.p.isDown || bt(9) || !!Touch.pause
+    };
+    c.jump = k.up.isDown || k.space.isDown || bt(0) || bt(12) || !!Touch.jump || !!Touch.up;
+    c.confirm = k.enter.isDown || k.space.isDown || k.x.isDown || k.j.isDown || bt(0) || bt(2) || !!Touch.attack || !!Touch.jump;
+    c.back = k.esc.isDown || bt(1) || bt(9) || !!Touch.pause;
+    this.cur = c;
+  }
+  prime() { this.update(); this.update(); }
+  pressed(n) { return this.cur[n] && !this.prev[n]; }
+}
