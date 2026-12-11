@@ -194,7 +194,7 @@ const SPR = {
     '.kkkkkkkkkkkkkk.'
   ],
   coin: ['.kkkk.', 'kyyyYk', 'kywyYk', 'kyyyYk', 'kYYYYk', '.kkkk.'],
-  potion: ['..kkk..', '..kbk..', '.kkkkk.', 'kRRRRRk', 'kRwRRRk', 'kRRRRRk', 'kRRRRRk', '.kkkkk.'],
+  potion: ['..kkk..', '..kbk..', '..kgk..', '..kgk..', '.kRRRk.', 'kRwRRRk', 'kRwRRRk', 'kRRRRRk', '.kkkkk.'],
   heart: ['.kk...kk.', 'kRRk.kRRk', 'kRwRkRRRk', 'kRRRRRRRk', '.kRRRRRk.', '..kRRRk..', '...kRk...', '....k....'],
   heartE: ['.kk...kk.', 'kddk.kddk', 'kdmdkdddk', 'kdddddddk', '.kdddddk.', '..kdddk..', '...kdk...', '....k....'],
   gem: ['...kkkk...', '..keeeEk..', '.keweeEEk.', 'keweeeeEEk', 'keeeeeeEEk', '.kEeeeEEk.', '..kEEEEk..', '...kkkk...'],

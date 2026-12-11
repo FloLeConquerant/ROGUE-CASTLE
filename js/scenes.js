@@ -38,16 +38,16 @@ class Menu {
 }
 
 function fitCam(scene, bottom) {
-  const cam = scene.cameras.main, z = Math.max(2, scene.scale.width / 480), vh = 540 / z, H = bottom || 270;
+  const cam = scene.cameras.main, z = Math.max(2, LW(scene) / 480) * RES, vh = 540 * RES / z, H = bottom || 270;
   cam.setZoom(z).setBounds(0, 0, 480, H).centerOn(240, bottom ? H - vh / 2 : 135);
   return bottom ? H - vh : 135 - vh / 2;
 }
-function centerWide(scene) { scene.cameras.main.setScroll(-(scene.scale.width - 960) / 2, 0); }
+function centerWide(scene) { uiCam(scene); scene.cameras.main.setScroll(-(LW(scene) - 960) / 2, 0); }
 
 class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
   create() {
-    makeAllTextures(this);
+    makeAllTextures(this); makeFusionArt(this);
     Save.load(); Snd.on = Save.data.sound;
     const go = () => { const l = document.getElementById('loading'); if (l) l.remove(); this.scene.launch('Talk'); this.scene.start('Title'); };
     if (document.fonts && document.fonts.load) Promise.race([Promise.all([document.fonts.load('16px "Pixelify Sans"'), document.fonts.load('700 16px "Cinzel"')]), new Promise(r => setTimeout(r, 2500))]).then(go, go);
@@ -92,7 +92,7 @@ class TitleScene extends Phaser.Scene {
       } }
     ], { gap: 13, size: 11 });
     const touch = document.body.classList.contains('touch');
-    this.add.text(240, Math.min(260, 270 - top - 8), touch ? 'Touchez un choix pour commencer' : 'Flèches : bouger · ↑ : sauter · X : épée · C : roulade · E : action · Échap : carte', { fontFamily: FONT, fontSize: '7px', color: '#8f86b8' }).setOrigin(0.5).setResolution(3);
+    this.add.text(240, Math.min(260, 270 - top - 8), touch ? 'Touchez un choix pour commencer' : 'Flèches : bouger · ↑ : sauter · X : épée (↑+X en haut, ↓+X en l’air : rebond) · C : roulade · E : action', { fontFamily: FONT, fontSize: '7px', color: '#8f86b8' }).setOrigin(0.5).setResolution(3);
     if (d.souls || d.deaths) this.add.text(8, top + 6, (d.souls || 0) + ' âmes · ' + d.deaths + ' morts' + (d.wins ? ' · ' + d.wins + ' victoire' + (d.wins > 1 ? 's' : '') : ''), { fontFamily: FONT, fontSize: '7px', color: '#8f86b8' }).setResolution(3);
     Snd.play('title');
     cam.fadeIn(500, 0, 0, 0);
@@ -230,13 +230,13 @@ class UIScene extends Phaser.Scene {
     const W = this.W, hw = Math.min(W / 2 - 40, 420), bg = this.add.rectangle(W / 2, 270, W, 540, 0x07060f, 0.82).setInteractive();
     const g = this.add.graphics(); drawMap(g, run, W / 2, 262, 46, 30, 14, hw, 200);
     const t = this.add.text(W / 2, 30, themeOf(run.floor).name + ' · étage ' + run.floor, { fontFamily: TFONT, fontSize: '24px', fontStyle: '700', color: '#e8d8a8', stroke: '#0b0a14', strokeThickness: 4 }).setOrigin(0.5);
-    const l = this.add.text(W / 2, 486, '■ toi   ● repos   ● boss   ■ coffre   bourse : marchand', { fontFamily: FONT, fontSize: '14px', color: '#b9b0e0' }).setOrigin(0.5);
+    const l = this.add.text(W / 2, 486, '■ toi   ● repos   ● boss   ■ coffre   ◆ mage   bourse : marchand', { fontFamily: FONT, fontSize: '14px', color: '#b9b0e0' }).setOrigin(0.5);
     const c = this.add.text(W / 2, 512, 'Touche l\'écran pour fermer', { fontFamily: FONT, fontSize: '13px', color: '#8f86b8' }).setOrigin(0.5);
     bg.on('pointerdown', () => this.toggleBigMap());
     this.big = [bg, g, t, l, c];
   }
   create() {
-    const W = this.scale.width; this.W = W;
+    const W = uiCam(this); this.W = W;
     this.add.image(0, 0, 'vignette').setOrigin(0).setDisplaySize(W, 540).setAlpha(0.9);
     this.hearts = [];
     this.panel = this.add.graphics();
@@ -339,7 +339,7 @@ class UIScene extends Phaser.Scene {
 class TalkScene extends Phaser.Scene {
   constructor() { super('Talk'); }
   create() {
-    this.box = null; this.card = null;
+    this.box = null; this.card = null; uiCam(this);
     const on = (n, f) => { this.game.events.on(n, f); this.events.once('shutdown', () => this.game.events.off(n, f)); };
     on('say', d => this.say(d));
     on('hush', () => this.hush());
@@ -353,7 +353,7 @@ class TalkScene extends Phaser.Scene {
   nextAch() {
     const a = this.achQ.shift(); if (!a) { this.achBusy = false; return; }
     this.achBusy = true; this.scene.bringToTop();
-    const W = this.scale.width, w = 380, h = 58, c = this.add.container(W / 2, -40).setDepth(100);
+    const W = LW(this), w = 380, h = 58, c = this.add.container(W / 2, -40).setDepth(100);
     const g = this.add.graphics();
     g.fillStyle(0x0b0a14, 0.94).fillRoundedRect(-w / 2, 0, w, h, 6).lineStyle(2, 0xe8d8a8, 0.9).strokeRoundedRect(-w / 2, 0, w, h, 6);
     g.lineStyle(1, 0x6ff7d0, 0.5).strokeRoundedRect(-w / 2 + 4, 4, w - 8, h - 8, 4);
@@ -375,7 +375,7 @@ class TalkScene extends Phaser.Scene {
   say({ name, text, dur }) {
     this.scene.bringToTop();
     this.hush(true);
-    const W = this.scale.width, cx = W / 2, w = Math.min(680, W - 80), y = 86;
+    const W = LW(this), cx = W / 2, w = Math.min(680, W - 80), y = 86;
     const c = this.box = this.add.container(0, 0).setAlpha(0);
     const body = this.add.text(cx, 0, text, { fontFamily: FONT, fontSize: '17px', color: '#efeaff', align: 'center', wordWrap: { width: w - 70 }, lineSpacing: 3 }).setOrigin(0.5, 0);
     const bh = body.height, top = name ? 40 : 18, h = top + bh + 18;
@@ -401,7 +401,7 @@ class TalkScene extends Phaser.Scene {
     const key = id + ':' + price + ':' + afford;
     if (this.card && this.cardKey === key) return;
     this.hideCard(true); this.cardKey = key;
-    const W = this.scale.width, cx = W / 2, y = 196, w = 440;
+    const W = LW(this), cx = W / 2, y = 196, w = 440;
     const u = potion ? { n: 'Fiole de sang', d: 'Rend 1 cœur', c: 0xff5a6e } : UPG[id];
     const c = this.card = this.add.container(0, 0).setAlpha(0);
     const g = this.add.graphics();
@@ -441,14 +441,14 @@ class SoulScene extends Phaser.Scene {
       const n = this.add.text(214, y - 8, u.n, { fontFamily: TFONT, fontSize: '15px', fontStyle: '700', color: '#efeaff' }).setOrigin(0, 0.5);
       const d = this.add.text(214, y + 9, u.d, { fontFamily: FONT, fontSize: '11px', color: '#b9b0e0' }).setOrigin(0, 0.5);
       const c = this.add.text(790, y, '', { fontFamily: FONT, fontSize: '15px', color: '#9ff7e0' }).setOrigin(1, 0.5);
-      bg.on('pointerup', (pt) => { if (this.dragged) return; if (pt.y < 132 || pt.y > 472) return; if (this.sel === i) this.buy(); else { this.sel = i; this.refresh(); } });
+      bg.on('pointerup', (pt) => { if (this.dragged) return; if (pt.worldY < 132 || pt.worldY > 472) return; if (this.sel === i) this.buy(); else { this.sel = i; this.refresh(); } });
       this.list.add([bg, ic, n, d, c]);
       return { bg, ic, n, d, c, id };
     });
     // défilement : glisser au doigt, molette, ou flèches
     this.scroll = 0; this.maxScroll = Math.max(0, this.ids.length * 40 - 320);
     this.input.on('pointerdown', (pt) => { this.dragY = pt.y; this.drag0 = this.scroll; this.dragged = false; });
-    this.input.on('pointermove', (pt) => { if (!pt.isDown || this.dragY === undefined) return; const dy = pt.y - this.dragY; if (Math.abs(dy) > 6) this.dragged = true; if (this.dragged) this.setScroll(this.drag0 - dy); });
+    this.input.on('pointermove', (pt) => { if (!pt.isDown || this.dragY === undefined) return; const dy = (pt.y - this.dragY) / RES; if (Math.abs(dy) > 6) this.dragged = true; if (this.dragged) this.setScroll(this.drag0 - dy); });
     this.input.on('wheel', (pt, o, dx, dy) => this.setScroll(this.scroll + dy * 0.5));
     this.add.text(822, 140, '▲', { fontFamily: FONT, fontSize: '14px', color: '#6a6290' }).setOrigin(0.5).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.setScroll(this.scroll - 120));
     this.add.text(822, 464, '▼', { fontFamily: FONT, fontSize: '14px', color: '#6a6290' }).setOrigin(0.5).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.setScroll(this.scroll + 120));
@@ -496,7 +496,7 @@ class RouletteScene extends Phaser.Scene {
   constructor() { super('Roulette'); }
   create(data) {
     this.data0 = data; centerWide(this); document.body.classList.add('nopause'); this.game.events.emit('hush'); this.game.events.emit('uncard');
-    const W = this.scale.width, CW = 150, N = 28, X = 480;
+    const W = LW(this), CW = 150, N = 28, X = 480;
     this.add.rectangle(480, 270, 3000, 540, 0x07060f, 0.9);
     this.add.text(X, 70, 'Coffre des compétences', { fontFamily: TFONT, fontSize: '28px', fontStyle: '700', color: '#e8d8a8', stroke: '#0b0a14', strokeThickness: 5 }).setOrigin(0.5).setShadow(0, 0, '#ffd76a', 10, true, true);
     const pool = Object.keys(UPG).filter(isUnlocked), R = Math.random;
@@ -593,6 +593,7 @@ function drawMap(g, run, cx, cy, cw, ch, gap, halfW, halfH) {
       g.lineStyle(1, 0x8178b0).strokeRect(x - cw / 2, y - ch / 2, cw, ch);
       if (r.type === 'safe') g.fillStyle(0xffb347).fillCircle(x, y, u / 4);
       if (r.type === 'boss') g.fillStyle(0xff3b3b).fillCircle(x, y, u / 3);
+      if (r.type === 'fusion') { const s = u / 3; g.fillStyle(0xb05cff).fillPoints([{ x, y: y - s }, { x: x + s * 0.8, y }, { x, y: y + s }, { x: x - s * 0.8, y }], true); }
       if (r.type === 'chest' || (r.type === 'secret' && r.skill)) g.fillStyle(0xffd76a).fillRect(x - u / 6, y - u / 6, u / 3, u / 3);
       if (r.type === 'secret') g.lineStyle(1, 0xc98fff).strokeRect(x - cw / 2, y - ch / 2, cw, ch);
       // le marchand : une petite bourse dorée
@@ -686,7 +687,7 @@ class VictoryScene extends Phaser.Scene {
     const ab = document.getElementById('actb'); if (ab) { ab.textContent = 'Action'; ab.classList.remove('ready'); }
     this.ctl = new Ctl(this); this.ctl.prime();
     centerWide(this);
-    this.add.image(480, 270, 'titlebg').setScale(Math.max(2, this.scale.width / 480)).setAlpha(0.5);
+    this.add.image(480, 270, 'titlebg').setScale(Math.max(2, LW(this) / 480)).setAlpha(0.5);
     this.add.rectangle(480, 270, 3000, 540, 0x07060f, 0.55);
     const t = this.add.text(480, 140, 'Le château est conquis', { fontFamily: TFONT, fontSize: '44px', fontStyle: '700', color: '#efeaff', stroke: '#0b0a14', strokeThickness: 5 }).setOrigin(0.5);
     t.setShadow(0, 0, '#3ee0b0', 14, true, true);
@@ -724,19 +725,19 @@ class VictoryScene extends Phaser.Scene {
   window.addEventListener('resize', () => {
     clearTimeout(rt);
     rt = setTimeout(() => {
-      const g = window.ROQUE, w = gw(); if (!g || w === g.scale.width) return;
-      g.scale.setGameSize(w, 540);
+      const g = window.ROQUE, w = gw(); if (!g || w * RES === g.scale.width) return;
+      g.scale.setGameSize(w * RES, 540 * RES);
       ['Title', 'Hub', 'Game', 'Death', 'Victory'].forEach(k => { const sc = g.scene.getScene(k); if (sc && sc.sys.isActive()) sc.scene.restart(); });
       const ui = g.scene.getScene('UI'); if (ui && ui.sys.isActive()) ui.scene.restart();
     }, 250);
   });
   window.ROQUE = new Phaser.Game({
-    type: Phaser.AUTO, parent: 'game', width: gw(), height: 540, backgroundColor: '#07060f',
+    type: Phaser.AUTO, parent: 'game', width: gw() * RES, height: 540 * RES, backgroundColor: '#07060f',
     pixelArt: true, roundPixels: true,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     physics: { default: 'arcade', arcade: { gravity: { y: 900 }, tileBias: 20, debug: false } },
     input: { gamepad: true, activePointers: 3 },
     audio: { noAudio: true },
-    scene: [BootScene, TitleScene, HubScene, GameScene, UIScene, PauseScene, DeathScene, VictoryScene, RouletteScene, TalkScene, SoulScene, AchScene, IntroScene]
+    scene: [BootScene, TitleScene, HubScene, GameScene, UIScene, PauseScene, DeathScene, VictoryScene, RouletteScene, TalkScene, SoulScene, AchScene, IntroScene, FusionScene]
   });
 })();

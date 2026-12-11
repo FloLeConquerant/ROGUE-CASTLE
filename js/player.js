@@ -1,16 +1,20 @@
 // Roque Castel — le petit chevalier (partagé entre l'entrée et le château)
 'use strict';
 function statsFromRun(run) {
-  const ups = run ? run.ups : [], cnt = k => ups.filter(u => u === k).length;
-  const lasso = !!(run && run.lasso && ups.includes('lasso'));
-  const wp = lasso ? WEAPONS.lasso : WEAPONS[(run && run.weapon) || 'epee'];
+  // effets actifs : pouvoirs + ingrédients des fusions (une fusion garde les effets de ses 2 pouvoirs)
+  const ups = run ? effUps(run) : [], cnt = k => ups.filter(u => u === k).length, has = k => ups.includes(k);
+  const lasso = !!(run && run.lasso && has('lasso'));
+  const wp = lasso ? WEAPONS.lasso : (WEAPONS[(run && run.weapon) || 'epee'] || WEAPONS.epee);
+  const up = {}; ups.forEach(k => up[k] = true);
   return {
-    up: { double: ups.includes('double'), accroche: ups.includes('accroche'), lame: ups.includes('lame'), aimant: ups.includes('aimant'), dbl: ups.includes('dbl'), orbes: ups.includes('orbes'), feu: ups.includes('feu'), givre: ups.includes('givre'), foudre: ups.includes('foudre'), rage: ups.includes('rage'), epines: ups.includes('epines'), ruee: ups.includes('ruee'), poudre: ups.includes('poudre'), vampire: ups.includes('vampire'), familier: ups.includes('familier'), voile: ups.includes('voile'), moisson: ups.includes('moisson') },
-    crit: 0.12 + (ups.includes('crit') ? 0.15 : 0), speed: ups.includes('pieds') ? 134 : 112,
+    up,
+    crit: 0.12 + (has('crit') ? 0.15 : 0) + (has('f_bourreau') ? 0.1 : 0), critX: has('f_bourreau') ? 3 : 2,
+    speed: has('f_vent') ? 152 : has('pieds') ? 134 : 112,
     lasso, knock: lasso ? 330 : 130,
-    dmg: wp.dmg * (1 + 0.5 * cnt('force')) * (ups.includes('pacte') ? 2 : 1), reach: wp.reach, adur: wp.dur * (ups.includes('vif') ? 0.7 : 1),
-    rollDur: ups.includes('roulade') ? 0.42 : 0.3, rollCool: ups.includes('roulade') ? 0.22 : 0.45,
-    maxJumps: (ups.includes('double') ? 1 : 0) + (ups.includes('plume') ? 1 : 0)
+    dmg: wp.dmg * (1 + 0.5 * cnt('force')) * (has('pacte') ? 2 : 1) * (has('f_titan') ? 1.25 : 1) * (lasso && has('f_fouet') ? 1.6 : 1),
+    reach: wp.reach, adur: wp.dur * (has('f_eclair') ? 0.6 : has('vif') ? 0.7 : 1),
+    rollDur: has('f_ombre') ? 0.46 : has('roulade') ? 0.42 : 0.3, rollCool: has('f_ombre') ? 0.08 : has('roulade') ? 0.22 : 0.45,
+    maxJumps: (has('double') ? 1 : 0) + (has('plume') ? 1 : 0) + (has('f_vent') ? 1 : 0)
   };
 }
 const PlayerMixin = {
@@ -26,7 +30,7 @@ const PlayerMixin = {
     this.dust = this.add.particles(0, 0, 'px', { speed: { min: 10, max: 40 }, angle: { min: 200, max: 340 }, lifespan: 350, scale: { start: 0.8, end: 0 }, tint: 0x8178b0, emitting: false, gravityY: 60 }).setDepth(22);
   },
   setAction(verb, soft) {
-    if (!this.actT) this.actT = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '7px', color: '#ffe2a8', backgroundColor: '#0b0a14cc', padding: { x: 3, y: 2 } }).setOrigin(0.5, 1).setResolution(4).setDepth(45);
+    if (!this.actT) this.actT = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '9px', color: '#ffe2a8', backgroundColor: '#0b0a14cc', padding: { x: 3, y: 2 } }).setOrigin(0.5, 1).setResolution(4).setDepth(45);
     const touch = document.body.classList.contains('touch');
     this.actT.setVisible(!!verb && !touch && !soft);
     if (verb && this.player) this.actT.setText((touch ? '' : 'E : ') + verb).setPosition(this.player.x, this.player.y - 16);
@@ -44,10 +48,11 @@ const PlayerMixin = {
     const p = this.player, t = this.layer.getTileAtWorldXY(p.x, p.body.bottom + 2);
     return !!t && t.index === 2;
   },
-  doJump(v = 370) {
+  doJump(v = 370, air = false) {
     const st = this.ps; this.player.setVelocityY(-v); st.jumping = true; st.buf = 0; st.coy = 0;
     this.tweens.add({ targets: this.player, scaleX: { from: CHAR_SCALE * 0.85, to: CHAR_SCALE }, scaleY: { from: CHAR_SCALE * 1.2, to: CHAR_SCALE }, duration: 160 });
     Snd.sfx('jump'); this.dust.explode(5, this.player.x, this.player.body.bottom);
+    if (this.onJump) this.onJump(air ? 'air' : 'ground');
   },
   updatePlayer(dt) {
     const p = this.player, c = this.ctl, b = p.body, st = this.ps;
@@ -95,8 +100,8 @@ const PlayerMixin = {
       if (st.buf > 0) {
         if (c.cur.down && onG && this.onPlatform()) { st.drop = 0.25; st.buf = 0; }
         else if (st.coy > 0) this.doJump();
-        else if (wall) { p.setVelocity(-wall * 170, -340); st.lock = 0.18; st.face = -wall; st.buf = 0; st.jumping = true; Snd.sfx('jump'); }
-        else if (st.jumps > 0) { st.jumps--; this.doJump(340); }
+        else if (wall) { p.setVelocity(-wall * 170, -340); st.lock = 0.18; st.face = -wall; st.buf = 0; st.jumping = true; Snd.sfx('jump'); if (this.onJump) this.onJump('wall'); }
+        else if (st.jumps > 0) { st.jumps--; this.doJump(340, true); }
       }
       if (!c.cur.jump && st.jumping && b.velocity.y < -120) { p.setVelocityY(b.velocity.y * 0.45); st.jumping = false; }
       if (b.velocity.y >= 0) st.jumping = false;
@@ -106,23 +111,24 @@ const PlayerMixin = {
         if (dir) st.face = dir; st.atk = 0; this.slash.setVisible(false);
         Snd.sfx('roll'); this.dust.explode(6, p.x, b.bottom);
       }
-      if (c.pressed('attack') && st.atkCd <= 0) this.startAttack(!onG && c.cur.down);
+      if (c.pressed('attack') && st.atkCd <= 0) this.startAttack(!onG && c.cur.down, c.cur.up && !c.cur.down);
     }
     if (st.atk > 0) {
       st.atk -= dt;
       const prog = 1 - st.atk / st.atkDur;
       const sl = this.slash, s2 = this.slash2;
-      if (st.lasso && !st.down) {
+      if (st.lasso && !st.down && !st.upA) {
         const len = st.reach * CHAR_SCALE * Math.sin(Math.min(1, prog * 1.6) * Math.PI);
         sl.setTexture('rope').setOrigin(0, 0.5).setAngle(0).setFlipY(false).setFlipX(st.face < 0).setPosition(p.x + st.face * 4, p.y - 2).setDisplaySize(Math.max(2, len), 6).setAlpha(1).setVisible(true);
         if (st.face < 0) sl.setOrigin(1, 0.5);
       } else {
         sl.setTexture('slash').setOrigin(0.5);
         if (st.down) sl.setPosition(p.x, p.y + 13).setAngle(90).setFlipX(false).setFlipY(false);
+        else if (st.upA) sl.setPosition(p.x, p.y - 15).setAngle(-90).setFlipX(false).setFlipY(st.face < 0);
         else sl.setPosition(p.x + st.face * 6, p.y - 1).setAngle(0).setFlipX(st.face < 0).setFlipY(st.combo === 1);
         sl.setScale(st.reach / 20 * CHAR_SCALE).setAlpha(1 - prog).setVisible(prog < 0.8);
       }
-      if (st.up.dbl && !st.down && !st.lasso) s2.setTexture('slash').setPosition(p.x - st.face * 6, p.y - 1).setFlipX(st.face > 0).setScale(st.reach / 20 * CHAR_SCALE * 0.85).setAlpha((1 - prog) * 0.8).setVisible(prog < 0.8);
+      if (st.up.dbl && !st.down && !st.upA && !st.lasso) s2.setTexture('slash').setPosition(p.x - st.face * 6, p.y - 1).setFlipX(st.face > 0).setScale(st.reach / 20 * CHAR_SCALE * 0.85).setAlpha((1 - prog) * 0.8).setVisible(prog < 0.8);
       if (prog > 0.1 && prog < 0.65) this.attackHits();
       if (st.atk <= 0) { sl.setVisible(false); s2.setVisible(false); }
     }
@@ -131,6 +137,7 @@ const PlayerMixin = {
     if (onG && st.air > 0.18 && st.rolling <= 0) { st.landT = 0.1; this.dust.explode(6, p.x, b.bottom); this.tweens.add({ targets: p, scaleX: { from: CHAR_SCALE * 1.18, to: CHAR_SCALE }, scaleY: { from: CHAR_SCALE * 0.8, to: CHAR_SCALE }, duration: 140 }); }
     st.air = onG ? 0 : (st.air || 0) + dt; st.landT = (st.landT || 0) - dt;
     if (st.rolling > 0) p.setTexture('k_roll');
+    else if (st.atk > st.atkDur * 0.35 && st.upA) p.setTexture('k_jump');
     else if (st.atk > st.atkDur * 0.35 && !st.down) p.setTexture('k_atk');
     else if (!onG && !st.wall) p.setTexture(b.velocity.y < 0 ? 'k_jump' : 'k_fall');
     else if (st.landT > 0) p.setTexture('k_land');
@@ -149,24 +156,26 @@ const PlayerMixin = {
     st.climb = l; st.atk = 0; st.rolling = 0; p.angle = 0; this.slash.setVisible(false); this.slash2.setVisible(false);
     p.body.setAllowGravity(false); p.setVelocity(0, 0); st.jumps = st.maxJumps; st.airRoll = true;
   },
-  startAttack(down) {
+  startAttack(down, upA) {
     const st = this.ps, p = this.player;
-    st.atkDur = st.adur; st.atk = st.atkDur; st.atkCd = st.atkDur * 0.9; st.down = down; st.hitSet = new Set();
+    st.atkDur = st.adur; st.atk = st.atkDur; st.atkCd = st.atkDur * 0.9; st.down = down; st.upA = !down && !!upA; st.hitSet = new Set();
     st.combo = st.comboT > 0 ? (st.combo + 1) % 3 : 0; st.comboT = st.atkDur + 0.3;
     Snd.sfx('swing');
-    if (this.onGround() && !down && !st.lasso) p.setVelocityX(st.face * 70);
+    if (this.onGround() && !down && !st.upA && !st.lasso) p.setVelocityX(st.face * 70);
     if (st.lasso) Snd.sfx('throw');
-    if (st.combo === 2 && st.up.lame && this.spawnSpectral) this.spawnSpectral();
+    if (st.up.f_spectre && st.combo % 2 === 1 && this.spawnSpectral) { this.spawnSpectral(st.face); this.spawnSpectral(-st.face); }
+    else if (st.combo === 2 && st.up.lame && this.spawnSpectral) this.spawnSpectral(st.face);
   },
   attackRect() {
     const st = this.ps, p = this.player, r = st.reach * CHAR_SCALE;
-    if (st.down) return new Phaser.Geom.Rectangle(p.x - 11, p.y, 22, r + 2);
+    if (st.down) return new Phaser.Geom.Rectangle(p.x - 13, p.y, 26, r + 6);
+    if (st.upA) return new Phaser.Geom.Rectangle(p.x - 13, p.y - r - 8, 26, r + 6);
     return new Phaser.Geom.Rectangle(st.face > 0 ? p.x - 2 : p.x - r + 2, p.y - 14, r, 26);
   },
   attackHits() {
     if (!this.onAttack) return;
     const st = this.ps; this.onAttack(this.attackRect(), st);
-    if (st.up.dbl && !st.down && !st.lasso) { st.face = -st.face; const r = this.attackRect(); st.face = -st.face; st.back = true; this.onAttack(r, st, true); st.back = false; }
+    if (st.up.dbl && !st.down && !st.upA && !st.lasso) { st.face = -st.face; const r = this.attackRect(); st.face = -st.face; st.back = true; this.onAttack(r, st, true); st.back = false; }
   }
 };
 // un objet détruit n'a plus de corps : rectangle vide hors de l'écran (évite un plantage)

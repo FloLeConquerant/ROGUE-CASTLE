@@ -1,5 +1,18 @@
 // Roque Castel — sauvegarde, données, génération des étages, commandes
 'use strict';
+// Rendu haute définition : le jeu est dessiné en 540 de haut « logiques », mais le canevas
+// est RES fois plus grand sur les écrans fins (téléphones, grands écrans) → textes et chiffres nets
+const RES = (() => { const ph = Math.min(window.innerWidth || 960, window.innerHeight || 540) * (window.devicePixelRatio || 1); return ph >= 860 ? 2 : 1; })();
+function uiCam(scene) { scene.cameras.main.setOrigin(0, 0).setZoom(RES); return scene.scale.width / RES; }
+const LW = scene => scene.scale.width / RES;
+(function crispText() {
+  // chaque texte est rendu à la taille réelle de l'écran (zoom de la caméra compris)
+  const T = Phaser.GameObjects.Text.prototype, F = Phaser.GameObjects.GameObjectFactory.prototype;
+  const auto = s => { const z = s && s.cameras && s.cameras.main ? s.cameras.main.zoom : 1; return Math.min(6, Math.max(1, Math.ceil(z - 0.05))); };
+  const setRes = T.setResolution;
+  T.setResolution = function (v) { return setRes.call(this, Math.max(v || 1, auto(this.scene))); };
+  const ft = F.text; F.text = function (x, y, t, st) { const o = ft.call(this, x, y, t, st); o.setResolution(1); return o; };
+})();
 const TS = 16, RH = 15, FL = 12, FLY = 192, CHAR_SCALE = 1.3, FONT = '"Pixelify Sans", monospace', TFONT = '"Cinzel", Georgia, serif';
 
 // ---------- Sauvegarde navigateur ----------
@@ -65,7 +78,7 @@ const UPG = {
 };
 function wpick(R, ids) { const tot = ids.reduce((a, k) => a + (UPG[k].w || 1), 0); let r = R() * tot; for (const k of ids) { r -= UPG[k].w || 1; if (r <= 0) return k; } return ids[ids.length - 1]; }
 function rollPower(R, run) {
-  const owned = run.ups.concat([run.weapon]);
+  const owned = effUps(run);
   let choices = availableUpgrades(owned).filter(k => k !== run.weapon);
   const fresh = choices.filter(k => !UPG[k].stack);
   if (fresh.length && R() < 0.8) choices = fresh;
@@ -73,7 +86,12 @@ function rollPower(R, run) {
 }
 function applyPower(run, id) {
   const u = UPG[id];
-  if (u.weapon) run.weapon = id;
+  if (u.weapon) {
+    // une arme forgée remplacée : ses pouvoirs (non armes) reviennent dans ton sac
+    const F = typeof FUSIONS !== 'undefined' && FUSIONS[run.weapon];
+    if (F) F.of.forEach(k => { if (!WEAPONS[k]) run.ups.push(k); });
+    run.weapon = id;
+  }
   else { run.ups.push(id); if (id === 'coeur') { run.maxHearts++; run.hearts++; } if (id === 'bouclier') run.shield = true; if (id === 'pacte') { run.maxHearts = Math.max(1, run.maxHearts - 1); run.hearts = Math.min(run.hearts, run.maxHearts); } }
 }
 const WEAPONS = {
@@ -84,7 +102,7 @@ const WEAPONS = {
   hache: { n: 'Hache du bourreau', dmg: 2.4, reach: 25, dur: 0.48 },
   faux: { n: 'Faux du fossoyeur', dmg: 1.15, reach: 36, dur: 0.32 }
 };
-const isUnlocked = k => !UPG[k].s || (Save.data && Save.data.unlocked.includes(k));
+const isUnlocked = k => !UPG[k].fu && (!UPG[k].s || (Save.data && Save.data.unlocked.includes(k)));
 function availableUpgrades(owned) {
   return Object.keys(UPG).filter(k => isUnlocked(k) && (UPG[k].stack || !owned.includes(k)));
 }
@@ -150,6 +168,10 @@ function genFloor(seed, floor) {
   rooms.forEach(r => r.dist = dist2[r.id]);
   const cands = rooms.filter(r => r.type === 'combat').sort((a, b) => Math.abs(dist2[a.id] - 4) - Math.abs(dist2[b.id] - 4));
   if (cands[0]) cands[0].type = 'safe';
+  // salle du Mage Fusionneur : une par étage, loin de l'arrivée
+  const fc = rooms.filter(r => r.type === 'combat' && r.dist >= 2).sort((a, b) => Math.abs(a.dist - 3) - Math.abs(b.dist - 3) || a.id - b.id);
+  const fpick = fc.length ? fc[Math.floor(R() * Math.min(3, fc.length))] : rooms.find(r => r.type === 'combat' && r.dist >= 1);
+  if (fpick) fpick.type = 'fusion';
   // Salle secrète : une au maximum par étage, cachée derrière un mur fissuré, absente de la carte
   let secret = null;
   for (const hst of shuffle(R, rooms.filter(r => r.type === 'combat' && r.dist >= 1))) {
@@ -190,7 +212,7 @@ function buildRoom(fl, room) {
   const info = { g, w, h, cx, enemies: [], chests: [], torches: [], npcs: [], breaks: [], decor: [], heal: null, niche: null };
   const t = room.type;
   if (t === 'boss') { plat(8, 3, 6); plat(8, w - 7, w - 4); }
-  else if (t !== 'safe' && t !== 'start') {
+  else if (t !== 'safe' && t !== 'start' && t !== 'fusion') {
     const np = ri(R, 0, 2);
     for (let i = 0; i < np; i++) {
       const x = ri(R, 6, w - 8); if (reserved(x) || reserved(x + 1)) continue;
@@ -238,13 +260,16 @@ function buildRoom(fl, room) {
     }
   }
   info.lock = t === 'combat' && info.enemies.length >= 2 && R() < 0.5;
-  if (t !== 'boss' && t !== 'safe') for (let k = 0, n = ri(R, 0, 3); k < n; k++) { const x = groundSpot(); if (x !== null) info.pots.push({ x: x * TS + 8 + ri(R, -3, 3), y: FLY, potion: R() < 0.1 }); }
+  if (t !== 'boss' && t !== 'safe' && t !== 'fusion') for (let k = 0, n = ri(R, 0, 3); k < n; k++) { const x = groundSpot(); if (x !== null) info.pots.push({ x: x * TS + 8 + ri(R, -3, 3), y: FLY, potion: R() < 0.1 }); }
   if (t === 'chest') { info.altar = true; info.chests.push({ x: cx * TS + 8, y: FLY, rare: true, altar: true, coins: 0, item: 'up' }); }
   if (t === 'safe') {
     info.heal = { x: (cx + 4) * TS, y: FLY };
     const spots = shuffle(R, [4, 7, cx - 4, cx + 7, cx + 9]).slice(0, ri(R, 2, 3));
     spots.forEach(x => info.npcs.push({ x: x * TS + 8, y: FLY, line: ri(R, 0, 99) }));
   }
+  if (t === 'fusion') info.mage = { x: (cx + 5) * TS, y: FLY, circle: (cx - 1) * TS };
+  // Panneau avant la salle du boss
+  for (const d of ['L', 'R']) if (ex[d] !== undefined && fl.rooms[ex[d]].type === 'boss') info.bossSign = { x: d === 'L' ? 4 * TS : (w - 4) * TS, dir: d === 'L' ? -1 : 1 };
   // Échelles et plateformes mobiles (quelques salles seulement)
   info.ladders = []; info.movers = [];
   if (ex.U !== undefined && (t === 'combat' || t === 'chest' || t === 'safe') && R() < 0.55) {

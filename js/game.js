@@ -10,7 +10,7 @@ class GameScene extends Phaser.Scene {
     // la scène est réutilisée d'une salle à l'autre : on oublie tout ce qui appartenait à la salle précédente
     // (sinon le marchand, l'escalier ou les PNJ restaient « actifs » à leur ancienne place)
     document.body.classList.remove('ladder');
-    Object.assign(this, { doorX: null, gate: null, ladShown: false, shop: null, merchantX: null, stairs: null, potionPick: null, npcs: null, minions: null, cardOn: false, barsImgs: [], stopping: false, ladders: [], movers: [], orbs: null, gold: false, boss: null, locked: false, combo: 0, comboT: 0 });
+    Object.assign(this, { doorX: null, gate: null, ladShown: false, shop: null, merchantX: null, stairs: null, potionPick: null, npcs: null, minions: null, cardOn: false, barsImgs: [], stopping: false, ladders: [], movers: [], orbs: null, gold: false, boss: null, locked: false, combo: 0, comboT: 0, mage: null, sign: null, jumpBoomT: 0 });
     this.ctl = new Ctl(this); this.ctl.prime();
     const run = this.run = Save.data.run;
     this.fl = genFloor(run.seed, run.floor);
@@ -80,6 +80,7 @@ class GameScene extends Phaser.Scene {
     this.initPlayer(spawn[0], spawn[1]);
     if (entry === 'D') { this.player.setVelocityY(-340); this.ps.drop = 0; }
     this.ps.face = entry === 'R' ? -1 : 1;
+    if (hasUp(run, 'f_bastion')) run.shield = true;
     this.ps.hearts = run.hearts; this.orbs = null; this.makeOrbs();
     if (this.player.preFX) this.player.preFX.addGlow(0x6ff7d0, 1.2, 0, false, 0.1, 4);
     this.pshadow = this.add.image(0, 0, 'shadow').setDepth(9);
@@ -95,12 +96,7 @@ class GameScene extends Phaser.Scene {
     if (!rs.b) info.breaks.forEach(bk => { const s = this.breaks.create(bk.x * TS + 8, bk.y * TS + 8, 'crack'); s.setDepth(10); });
     this.breakHp = 3;
     if (!rs.cp && info.decor.some(d => d.coinPile)) { rs.cp = 1; info.decor.filter(d => d.coinPile).forEach(d => this.makeCoin(d.x, d.y, 0, 0)); }
-    if (info.potion && !rs.pt) {
-      this.add.image(info.potion.x, info.potion.y, 'pedestal').setOrigin(0.5, 1).setDepth(11);
-      const pt = this.potionPick = this.add.image(info.potion.x, info.potion.y - 14, 'potion').setDepth(12).setScale(CHAR_SCALE);
-      this.tweens.add({ targets: pt, y: pt.y - 3, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-      pt.g = this.add.image(pt.x, pt.y, 'glow').setTint(0xff5a6e).setAlpha(0.35).setScale(0.8).setBlendMode('ADD').setDepth(11);
-    }
+    if (info.potion && !rs.pt) this.makeFruit(info.potion.x, info.potion.y);
     if (this.room.type === 'secret' && !rs.sv) { rs.sv = 1; this.time.delayedCall(200, () => { Snd.sfx('upgrade'); this.game.events.emit('banner', 'Salle secrète !', ''); }); }
     // échelles et plateformes mobiles
     this.ladders = (info.ladders || []).map(l => {
@@ -143,6 +139,8 @@ class GameScene extends Phaser.Scene {
         return { s: this.add.image(n.x, n.y, 'prisoner').setOrigin(0.5, 1).setDepth(12).setScale(CHAR_SCALE).setFlipX(n.x > W / 2).setTint(TH.npcTint), line: n.line, near: false, bubble: null };
       });
     }
+    if (info.mage) this.makeMage(info.mage);
+    if (info.bossSign) this.makeBossSign(info.bossSign);
     this.game.events.emit('hush'); this.game.events.emit('uncard');
     if (this.room.type === 'start') this.makeMerchant();
     // la grande porte par laquelle on est entré (premier étage) : on peut ressortir devant le château
@@ -185,7 +183,7 @@ class GameScene extends Phaser.Scene {
     if (!this.scene.isActive('UI')) this.scene.launch('UI');
     const t = this.room.type;
     if (t === 'boss' && !rs.h) Snd.stop();
-    else Snd.play(this.gold ? 'treasure' : t === 'safe' ? 'safe' : 'floor', run.floor);
+    else Snd.play(this.gold ? 'treasure' : (t === 'safe' || t === 'fusion') ? 'safe' : 'floor', run.floor);
     if (run.room === 0 && (entry === 'start' || entry === 'door')) this.time.delayedCall(250, () => this.game.events.emit('banner', TH.name, 'Étage ' + run.floor + ' sur ' + MAX_FLOOR));
     cam.fadeIn(160, 0, 0, 0);
     Save.save();
@@ -410,7 +408,7 @@ class GameScene extends Phaser.Scene {
     this.fx.explode(5, e.x, e.y);
     if (!e.boss) { const bs = e.bs || e.scaleX; e.bs = bs; this.tweens.killTweensOf(e); this.tweens.add({ targets: e, scaleX: bs * 1.3, scaleY: bs * 0.75, duration: 60, yoyo: true, onComplete: () => e.active && e.setScale(bs) }); }
     Snd.sfx('hit'); if (!e.boss && e.hp > 0) { const hs = { rat: 'rat_squeak', bat: 'bat_screech', skel: 'skel_rattle', fou: 'fou_scream', lant: 'lant_hum', garg: 'garg_stone' }[e.kind]; if (hs) Snd.sfx(hs); } this.hitStop(e.boss ? 35 : 55); this.cameras.main.shake(70, 0.004);
-    const n = this.add.text(e.x + Phaser.Math.Between(-6, 6), e.y - 12, String(Math.max(1, Math.round(dmg * 10))) + (crit ? '!' : ''), { fontFamily: FONT, fontSize: crit ? '11px' : '8px', color: crit ? '#ff9a3a' : dmg >= 1.5 ? '#ffd76a' : '#ffffff', stroke: '#0b0a14', strokeThickness: 2 }).setOrigin(0.5).setResolution(4).setDepth(41);
+    const n = this.add.text(e.x + Phaser.Math.Between(-6, 6), e.y - 12, String(Math.max(1, Math.round(dmg * 10))) + (crit ? '!' : ''), { fontFamily: FONT, fontSize: crit ? '12px' : '9px', color: crit ? '#ff9a3a' : dmg >= 1.5 ? '#ffd76a' : '#ffffff', stroke: '#0b0a14', strokeThickness: 2.5 }).setOrigin(0.5).setResolution(4).setDepth(41);
     this.tweens.add({ targets: n, y: n.y - 16, alpha: 0, duration: 650, ease: 'Cubic.Out', onComplete: () => n.destroy() });
     if (crit) { this.cameras.main.shake(110, 0.007); Snd.sfx('crit'); this.tweens.add({ targets: n, scale: { from: 1.6, to: 1 }, duration: 200 }); }
     if (e.boss && e.state === 'sleep') this.wakeBoss(e);
@@ -425,8 +423,8 @@ class GameScene extends Phaser.Scene {
     Snd.sfx('kill'); if (!e.boss) { const ds = { rat: 'rat_die', bat: 'bat_die', skel: 'skel_die', fou: 'fou_die', lant: 'lant_die', garg: 'garg_die' }[e.kind]; if (ds) Snd.sfx(ds); }
     this.dropCoins(e.x, e.y - 4, e.coins || 1);
     if (e.elite && Math.random() < 0.15) this.dropSouls(e.x, e.y, 1);
-    if (!e.boss && !e.golden && this.ps.up.vampire) { this.run.vk = (this.run.vk || 0) + 1; if (this.run.vk >= 12) { this.run.vk = 0; this.heal(1); this.game.events.emit('toast', 'vampire'); } }
-    if (!e.boss && this.run.weapon === 'faux' && !this.run.lasso && Math.random() < 0.125 && this.run.hearts < this.run.maxHearts) this.heal(1);
+    if (!e.boss && !e.golden && this.ps.up.vampire) { this.run.vk = (this.run.vk || 0) + 1; if (this.run.vk >= (this.ps.up.f_sang ? 6 : this.ps.up.f_crocs ? 7 : 12)) { this.run.vk = 0; this.heal(1); this.game.events.emit('toast', 'vampire'); } }
+    { const wh = (WEAPONS[this.run.weapon] || {}).heal; if (!e.boss && wh && !this.ps.lasso && Math.random() < wh && this.run.hearts < this.run.maxHearts) this.heal(1); }
     if (e.golden) { this.dropSouls(e.x, e.y, 1); Meta.add('golden'); this.game.events.emit('banner', 'Rat doré attrapé !', 'Une âme et une poignée d\'or'); if (e.glow) e.glow.destroy(); }
     if (e.crown) e.crown.destroy();
     for (let i = 0; i < 5; i++) { const w = this.add.image(e.x + Phaser.Math.Between(-6, 6), e.y, 'glow').setTint(0x6ff7d0).setScale(0.12).setBlendMode('ADD').setDepth(31); this.tweens.add({ targets: w, y: w.y - 30 - Math.random() * 20, x: w.x + Phaser.Math.Between(-10, 10), alpha: 0, duration: 700 + Math.random() * 400, onComplete: () => w.destroy() }); }
@@ -454,29 +452,75 @@ class GameScene extends Phaser.Scene {
 
   // ---------- attaque du joueur ----------
   onAttack(rect, st, back) {
+    let pogo = false;
     this.enemies.getChildren().slice().forEach(e => {
       if (e.dead || st.hitSet.has(e) || !hitTest(rect, bodyRect(e))) return;
       st.hitSet.add(e);
-      const crit = Math.random() < (st.crit || 0.12), rage = st.up.rage && this.run.hearts <= 1 ? 2 : 1;
-      this.hurtEnemy(e, st.dmg * rage * (back ? 0.6 : 1) * (crit ? 2 : 1), back ? -st.face : st.face, st.knock, crit);
+      const lowRage = st.up.rage && this.run.hearts <= 1;
+      const crit = (st.up.f_bourreau && lowRage) || Math.random() < (st.crit || 0.12), rage = lowRage ? 2 : 1;
+      const iced = st.up.f_glacier && e.frozen > 0 ? 2 : 1;
+      const dir = st.upA || st.down ? (Math.sign(e.x - this.player.x) || st.face) : back ? -st.face : st.face;
+      this.hurtEnemy(e, st.dmg * rage * iced * (back ? 0.6 : 1) * (crit ? (st.critX || 2) : 1), dir, st.down || st.upA ? 70 : st.knock, crit);
       this.onHitPowers(e);
       this.addCombo();
-      if (st.down) { this.player.setVelocityY(-300); st.jumps = st.maxJumps; st.airRoll = true; }
+      if (st.up.f_midas && Math.random() < 0.3) this.dropCoins(e.x, e.y - 6, 1);
+      if (this.run.weapon === 'f_infernal' && !st.lasso) { const ex = e.x, ey = e.y; this.time.delayedCall(40, () => this.boom(ex, ey, 34, st.dmg * 0.45, { fire: true, small: true, skip: e })); }
+      if (st.down) { pogo = true; if (st.up.f_seisme) { const ex = e.x, ey = e.y; this.time.delayedCall(30, () => this.boom(ex, ey, 44, Math.max(1.5, st.dmg * 1.6), { fire: true })); } }
     });
     if (!st.hitSet.has('wall')) {
       const hitW = this.breaks.getChildren().some(s => hitTest(rect, s.getBounds()));
       if (hitW) { st.hitSet.add('wall'); this.hitWall(); }
     }
     this.chests.forEach(c => { if (!c.open && hitTest(rect, c.s.getBounds())) this.openChest(c); });
-    this.pots.slice().forEach(pt => { if (hitTest(rect, pt.s.getBounds())) this.breakPot(pt); });
-    this.hazards.getChildren().slice().forEach(h => { if (h.isOrb && hitTest(rect, h.getBounds())) { this.fx.explode(8, h.x, h.y); if (h.g) h.g.destroy(); h.destroy(); Snd.sfx('hit'); } });
+    this.pots.slice().forEach(pt => { if (hitTest(rect, pt.s.getBounds())) { this.breakPot(pt); if (st.down) pogo = true; } });
+    this.hazards.getChildren().slice().forEach(h => { if (h.isOrb && hitTest(rect, h.getBounds())) { this.fx.explode(8, h.x, h.y); if (h.g) h.g.destroy(); h.destroy(); Snd.sfx('hit'); if (st.down) pogo = true; } });
+    // rebond aussi sur les pics, comme sur un ennemi
+    if (st.down && !st.hitSet.has('spk') && this.spikes.some(r => hitTest(rect, r))) { st.hitSet.add('spk'); pogo = true; Snd.sfx('clink2'); }
+    if (pogo && !st.hitSet.has('pogo')) { st.hitSet.add('pogo'); this.pogo(); }
+  }
+  // rebond : frapper vers le bas sur un ennemi relance comme un saut
+  pogo() {
+    const st = this.ps, p = this.player;
+    p.setVelocityY(-350); st.jumps = st.maxJumps; st.airRoll = true; st.jumping = false; st.buf = 0;
+    this.dust.explode(8, p.x, p.body.bottom + 4);
+    const ring = this.add.image(p.x, p.body.bottom + 6, 'glow').setTint(0x6ff7d0).setBlendMode('ADD').setDepth(31).setScale(0.3, 0.15);
+    this.tweens.add({ targets: ring, scaleX: 1.6, scaleY: 0.5, alpha: 0, duration: 260, onComplete: () => ring.destroy() });
+    this.tweens.add({ targets: p, scaleX: { from: CHAR_SCALE * 0.85, to: CHAR_SCALE }, scaleY: { from: CHAR_SCALE * 1.2, to: CHAR_SCALE }, duration: 160 });
+    Snd.sfx('jump');
+  }
+  // explosion générique (fusions)
+  boom(x, y, r, dmg, o = {}) {
+    if (this.dead) return;
+    const col = o.ice ? 0x9fdcff : o.fire ? 0xff7a2a : 0xffa040;
+    Snd.sfx('boom'); this.cameras.main.shake(o.small ? 60 : o.big ? 300 : 120, o.small ? 0.003 : o.big ? 0.014 : 0.007);
+    this.fx.explode(o.small ? 6 : 14, x, y); if (o.fire) this.burnFx.explode(o.small ? 8 : o.big ? 50 : 18, x, y);
+    const ring = this.add.image(x, y, 'glow').setTint(col).setBlendMode('ADD').setDepth(31).setScale(0.3);
+    this.tweens.add({ targets: ring, scale: r / 18, alpha: 0, duration: o.big ? 500 : 280, onComplete: () => ring.destroy() });
+    const core = this.add.image(x, y, 'glow').setTint(0xfff0c0).setBlendMode('ADD').setDepth(31).setScale(r / 50);
+    this.tweens.add({ targets: core, alpha: 0, scale: r / 30, duration: 180, onComplete: () => core.destroy() });
+    this.enemies.getChildren().slice().forEach(e => {
+      if (e === o.skip || e.dead || !e.active || Phaser.Math.Distance.Between(x, y, e.x, e.y) > r) return;
+      this.hurtEnemy(e, dmg, Math.sign(e.x - x) || 1, o.small ? 0 : 160, false, !!o.small);
+      if (o.fire && e.active && !e.dead) { if (!(e.burn > 0)) e.burnT = 0.5; e.burn = Math.max(e.burn || 0, 3); }
+    });
+    this.pots.slice().forEach(pt => { if (Math.abs(pt.s.x - x) < r && Math.abs(pt.s.y - y) < r) this.breakPot(pt); });
+  }
+  onJump(kind) {
+    const up = this.ps.up, p = this.player;
+    if (up.f_braise && this.time.now > this.jumpBoomT) { this.jumpBoomT = this.time.now + 220; this.boom(p.x, p.body.bottom - 2, kind === 'ground' ? 30 : 38, Math.max(1, this.ps.dmg * 1.1), { fire: true }); }
+    if (up.f_orage && kind !== 'ground') this.chainLightning({ x: p.x, y: p.y });
+    if (up.f_ailes && kind === 'air') this.spawnSpectral(this.ps.face);
+    if (kind === 'wall') {
+      if (up.f_rapace) { this.ps.jumps = this.ps.maxJumps; this.ps.airRoll = true; this.fx.explode(8, p.x, p.y); }
+      if (up.f_mur) this.thorns(0.8);
+    }
   }
   // ---------- pouvoirs v0.12 ----------
   onHitPowers(e) {
     const up = this.ps.up; if (!e.active || e.dead) return;
-    if (up.feu) { if (!(e.burn > 0)) e.burnT = 0.5; e.burn = 3; }
-    if (up.givre && !e.boss && Math.random() < 0.25) { e.frozen = 1.3; e.setVelocity(0, 0); e.setTint(0x9fdcff); Snd.sfx('clink2'); this.iceFx.explode(10, e.x, e.y); }
-    if (up.foudre && ++this.hitN >= 4) { this.hitN = 0; this.time.delayedCall(60, () => this.chainLightning(e)); }
+    if (up.feu) { if (!(e.burn > 0)) e.burnT = 0.5; e.burn = up.f_fouet && this.ps.lasso ? 5 : 3; }
+    if (up.givre && !e.boss && Math.random() < (up.f_glacier ? 0.5 : 0.25)) { e.frozen = 1.3; e.setVelocity(0, 0); e.setTint(0x9fdcff); Snd.sfx('clink2'); this.iceFx.explode(10, e.x, e.y); }
+    if (up.foudre && ++this.hitN >= (up.f_eclair || up.f_tempete ? 3 : 4)) { this.hitN = 0; this.time.delayedCall(60, () => this.chainLightning(e)); }
   }
   chainLightning(from) {
     let x = from.x, y = from.y; const hit = new Set();
@@ -489,22 +533,25 @@ class GameScene extends Phaser.Scene {
       for (let i = 1; i < 5; i++) g.lineTo(Phaser.Math.Linear(x, best.x, i / 5) + Phaser.Math.Between(-5, 5), Phaser.Math.Linear(y, best.y, i / 5) + Phaser.Math.Between(-5, 5));
       g.lineTo(best.x, best.y); g.strokePath();
       this.boltFx.explode(8, best.x, best.y);
-      const tgt = best; x = best.x; y = best.y; this.hurtEnemy(tgt, this.ps.dmg * 0.9, 0, 0, false, true);
+      const tgt = best; x = best.x; y = best.y; this.hurtEnemy(tgt, this.ps.dmg * (this.ps.up.f_tempete ? 1.2 : 0.9), 0, 0, false, true);
     }
     if (hit.size) { Snd.sfx('zap'); this.tweens.add({ targets: g, alpha: 0, duration: 220, onComplete: () => g.destroy() }); } else g.destroy();
   }
-  thorns() {
+  thorns(k = 1) {
     const p = this.player;
     for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, s = this.add.image(p.x, p.y, 'spike1').setDepth(31).setAngle(a * 180 / Math.PI + 90).setTint(0xdfe4f5); this.tweens.add({ targets: s, x: p.x + Math.cos(a) * 46, y: p.y + Math.sin(a) * 46, alpha: 0, duration: 320, onComplete: () => s.destroy() }); }
-    this.enemies.getChildren().slice().forEach(e => { if (!e.dead && e.active && Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) < 64) this.hurtEnemy(e, Math.max(2, this.ps.dmg * 2), Math.sign(e.x - p.x) || 1, 220); });
+    this.enemies.getChildren().slice().forEach(e => { if (!e.dead && e.active && Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) < 64 * Math.min(1.4, k)) this.hurtEnemy(e, Math.max(2, this.ps.dmg * 2) * k, Math.sign(e.x - p.x) || 1, 220); });
   }
   onRollStart() {
     const up = this.ps.up, p = this.player;
+    if (up.f_meteore) this.time.delayedCall(this.ps.rollDur * 1000, () => { if (!this.dead && !this.leaving) this.boom(this.player.x, this.player.y, 44, Math.max(1.5, this.ps.dmg * 1.6), {}); });
+    if (up.f_tornade) { const sp = this.add.image(p.x, p.y, 'slash').setBlendMode('ADD').setDepth(23).setScale(1.6).setAlpha(0.9); this.tornado = sp; this.tweens.add({ targets: sp, angle: 720, duration: this.ps.rollDur * 1000, onComplete: () => { sp.destroy(); if (this.tornado === sp) this.tornado = null; } }); }
     if (up.poudre) {
       const x = p.x, y = p.body.bottom - 3, b = this.add.image(x, y, 'bomb').setDepth(19);
       this.tweens.add({ targets: b, scale: { from: 1, to: 1.3 }, duration: 90, yoyo: true, repeat: 2 });
       this.time.delayedCall(450, () => {
         b.destroy(); if (this.dead) return;
+        if (up.f_dragon) { this.boom(x, y - 6, 74, Math.max(2.5, this.ps.dmg * 2.6), { fire: true, big: true }); return; }
         Snd.sfx('boom'); this.cameras.main.shake(140, 0.008); this.fx.explode(14, x, y - 6); this.burnFx.explode(16, x, y - 6);
         const ring = this.add.image(x, y - 6, 'glow').setTint(0xffa040).setBlendMode('ADD').setDepth(31).setScale(0.4); this.tweens.add({ targets: ring, scale: 2.6, alpha: 0, duration: 300, onComplete: () => ring.destroy() });
         this.enemies.getChildren().slice().forEach(e => { if (!e.dead && e.active && Phaser.Math.Distance.Between(x, y, e.x, e.y) < 46) this.hurtEnemy(e, Math.max(1.5, this.ps.dmg * 1.8), Math.sign(e.x - x) || 1, 200); });
@@ -520,6 +567,16 @@ class GameScene extends Phaser.Scene {
   }
   updatePowers(dt) {
     const st = this.ps, p = this.player;
+    if (this.tornado && this.tornado.active) this.tornado.setPosition(p.x, p.y);
+    if ((st.up.f_givrage || st.up.f_tornade) && st.rolling > 0 && st.rollHit) {
+      const r = st.up.f_tornade ? new Phaser.Geom.Rectangle(p.x - 30, p.y - 26, 60, 46) : bodyRect(p);
+      this.enemies.getChildren().slice().forEach(e => {
+        if (e.dead || !e.active || st.rollHit.has(e) || !hitTest(r, bodyRect(e))) return;
+        st.rollHit.add(e);
+        if (st.up.f_tornade) { this.hurtEnemy(e, st.dmg * 1.1, Math.sign(e.x - p.x) || 1, 180); this.onHitPowers(e); }
+        if (st.up.f_givrage && e.active && !e.dead) { if (!e.boss) { e.frozen = 1.8; e.setVelocity(0, 0); e.setTint(0x9fdcff); } this.iceFx.explode(10, e.x, e.y); Snd.sfx('clink2'); if (!st.up.f_tornade) this.hurtEnemy(e, st.dmg * 0.5, 0, 0, false, true); }
+      });
+    }
     if (st.up.ruee && st.rolling > 0 && st.rollHit) {
       const r = bodyRect(p);
       this.enemies.getChildren().slice().forEach(e => { if (!e.dead && e.active && !st.rollHit.has(e) && hitTest(r, bodyRect(e))) { st.rollHit.add(e); this.hurtEnemy(e, st.dmg * 0.8, st.face, 160); this.onHitPowers(e); } });
@@ -532,14 +589,14 @@ class GameScene extends Phaser.Scene {
       if (this.famT <= 0 && !this.dead) {
         let best = null, bd = 190;
         this.enemies.getChildren().forEach(e => { if (e.dead || !e.active || e.harmless) return; const d = Phaser.Math.Distance.Between(f.x, f.y, e.x, e.y); if (d < bd) { bd = d; best = e; } });
-        this.famT = best ? 1.3 : 0.3;
+        this.famT = best ? (st.up.f_nuee ? 0.6 : 1.3) : 0.3;
         if (best) {
           const a = Phaser.Math.Angle.Between(f.x, f.y, best.x, best.y), b = this.physics.add.image(f.x, f.y, 'orb').setTint(0xd8a8ff).setBlendMode('ADD').setDepth(22).setScale(0.8);
           b.body.setAllowGravity(false); b.setVelocity(Math.cos(a) * 240, Math.sin(a) * 240); Snd.sfx('bat_flap');
           const ev = this.time.addEvent({ delay: 16, loop: true, callback: () => {
             if (!b.active) return ev.remove();
             const hitE = this.enemies.getChildren().find(e => !e.dead && e.active && hitTest(b.getBounds(), bodyRect(e)));
-            if (hitE) { this.hurtEnemy(hitE, Math.max(0.5, st.dmg * 0.5), Math.sign(b.body.velocity.x) || 1, 60); this.fx.explode(5, b.x, b.y); b.destroy(); return ev.remove(); }
+            if (hitE) { this.hurtEnemy(hitE, Math.max(0.5, st.dmg * (st.up.f_nuee ? 0.7 : 0.5)), Math.sign(b.body.velocity.x) || 1, 60); this.fx.explode(5, b.x, b.y); b.destroy(); return ev.remove(); }
             if (this.solidAt(b.x, b.y) || b.x < 0 || b.x > this.W || b.y < 0 || b.y > this.H) { this.fx.explode(4, b.x, b.y); b.destroy(); ev.remove(); }
           } });
         }
@@ -552,8 +609,8 @@ class GameScene extends Phaser.Scene {
     this.dropCoins(pt.s.x, pt.s.y - 8, Phaser.Math.Between(1, 3));
     if (pt.d.potion) this.heal(1);
   }
-  spawnSpectral() {
-    const p = this.player, f = this.ps.face;
+  spawnSpectral(dir) {
+    const p = this.player, f = dir || this.ps.face;
     const s = this.physics.add.image(p.x + f * 8, p.y - 2, 'spectral').setDepth(21).setFlipX(f < 0).setBlendMode('ADD');
     s.body.setAllowGravity(false); s.setVelocityX(f * 260);
     const hit = new Set();
@@ -620,7 +677,7 @@ class GameScene extends Phaser.Scene {
     return c;
   }
   dropCoins(x, y, n) {
-    if (this.ps.up.aimant) n = Math.ceil(n * 1.5);
+    if (this.ps.up.aimant) n = Math.ceil(n * (this.ps.up.f_midas ? 2 : 1.5));
     const count = Math.min(n, 24), val = Math.ceil(n / count);
     for (let i = 0; i < count; i++) { const c = this.makeCoin(x, y, Phaser.Math.Between(-90, 90), Phaser.Math.Between(-220, -90)); c.val = val; }
   }
@@ -649,19 +706,21 @@ class GameScene extends Phaser.Scene {
     const run = this.run;
     if (run.shield) {
       run.shield = false; st.inv = 1.0; Snd.sfx('break'); this.cameras.main.shake(120, 0.008);
+      if (st.up.f_bastion) this.time.delayedCall(0, () => this.thorns(1.6));
       const ring = this.add.image(this.player.x, this.player.y, 'glow').setTint(0x7fd6ff).setBlendMode('ADD').setDepth(31);
       this.tweens.add({ targets: ring, scale: 2.5, alpha: 0, duration: 400, onComplete: () => ring.destroy() });
       Save.save(); return;
     }
     if (st.climb) { st.climb = null; this.player.body.setAllowGravity(true); }
     run.floorHit = true; run.hearts--; st.hearts = run.hearts; this.combo = 0; this.comboT = 0; this.registry.set('combo', 0);
-    st.inv = st.up.voile ? 2.2 : 1.1; st.atk = 0; st.rolling = 0; if (st.up.epines) this.time.delayedCall(0, () => this.thorns()); this.player.angle = 0; this.slash.setVisible(false);
+    st.inv = st.up.f_lune ? 2.8 : st.up.f_ombre ? 2.4 : st.up.voile ? 2.2 : 1.1; st.atk = 0; st.rolling = 0; if (st.up.epines) this.time.delayedCall(0, () => this.thorns()); this.player.angle = 0; this.slash.setVisible(false);
     const dir = this.player.x < src.x ? -1 : 1;
     this.player.setVelocity(dir * 160, -200); st.lock = 0.25;
     this.cameras.main.shake(160, 0.012); this.cameras.main.flash(90, 120, 0, 20);
     Snd.sfx('hurt'); this.hitStop(90);
-    if (run.hearts <= 0 && run.ups.includes('seconde') && !run.revived) {
-      run.revived = true; run.hearts = Math.min(2, run.maxHearts); st.hearts = run.hearts; st.inv = 2.2;
+    if (run.hearts <= 0 && hasUp(run, 'seconde') && !run.revived) {
+      run.revived = true; run.hearts = st.up.f_phenix ? run.maxHearts : Math.min(st.up.f_lune ? 3 : 2, run.maxHearts);
+      if (st.up.f_phenix) this.time.delayedCall(0, () => { this.boom(this.player.x, this.player.y, 130, Math.max(5, st.dmg * 5), { fire: true, big: true }); this.game.events.emit('banner', 'Cœur de phénix !', 'Tu renais de tes cendres'); }); st.hearts = run.hearts; st.inv = 2.2;
       this.cameras.main.flash(500, 111, 247, 208); Snd.sfx('heal'); Snd.sfx('upgrade');
       this.fx.explode(30, this.player.x, this.player.y);
       this.game.events.emit('banner', 'Seconde chance !', 'Tu te relèves');
@@ -918,7 +977,7 @@ class GameScene extends Phaser.Scene {
     this.cameras.main.flash(400, 255, 255, 255); this.cameras.main.shake(500, 0.012);
     Snd.sfx('roar'); Snd.play('floor', this.run.floor);
     this.seal(false);
-    const flaw = !this.run.floorHit, n = (this.fl.bossFinal ? 5 : this.fl.bossMega ? 2 : 1) + (flaw ? 1 : 0) + (this.ps.up.moisson ? 1 : 0);
+    const flaw = !this.run.floorHit, n = (this.fl.bossFinal ? 5 : this.fl.bossMega ? 2 : 1) + (flaw ? 1 : 0) + (this.ps.up.moisson ? 1 : 0) + (this.ps.up.f_faucheuse ? 1 : 0);
     const st = Meta.st(); st.bosses[this.fl.bossKind] = (st.bosses[this.fl.bossKind] || 0) + 1;
     if (flaw) st.flaw++;
     this.time.delayedCall(500, () => this.dropSouls(e.x, e.y, n));
@@ -942,7 +1001,7 @@ class GameScene extends Phaser.Scene {
     }
     run.floor++; run.room = 0; run.entry = 'start'; run.rooms = {}; run.floorHit = false;
     run.hearts = Math.min(run.maxHearts, run.hearts + 1);
-    if (run.ups.includes('bouclier')) run.shield = true;
+    if (hasUp(run, 'bouclier')) run.shield = true;
     d.best = Math.max(d.best, run.floor); Save.save();
     Snd.sfx('door');
     this.cameras.main.fadeOut(400, 0, 0, 0);
@@ -973,14 +1032,14 @@ class GameScene extends Phaser.Scene {
     g.fillStyle(0x3a2418); for (let x = tx0 + 4; x < tx0 + 6 * TS; x += 10) g.fillRect(x, FLY - 12, 2, 12);
     this.add.image(tx0 + 3 * TS, FLY - 32, 'glow').setTint(0xffb347).setAlpha(0.35).setScale(2.2, 1).setBlendMode('ADD').setDepth(25);
     this.add.image(tx0 + 2, FLY - 26, 'candles').setOrigin(0.5, 1).setScale(0.8).setDepth(13);
-    const pool = shuffle(R, availableUpgrades(run.ups.concat([run.weapon])).filter(k => k !== run.weapon));
+    const pool = shuffle(R, availableUpgrades(effUps(run)).filter(k => k !== run.weapon));
     const offers = [pool[0], pool[1], 'potion'].filter(Boolean);
     this.shop = offers.map((id, i) => {
       const x = tx0 + 16 + i * 32, price = id === 'potion' ? 15 + run.floor * 2 : Math.round(UPG[id].p * (1 + run.floor * 0.08));
       if (rs.sold.includes(i)) return null;
       const s = this.add.image(x, FLY - 30, id === 'potion' ? 'potion' : 'ic_' + id).setDepth(13).setScale(id === 'potion' ? 1.2 : 0.8);
       this.tweens.add({ targets: s, y: s.y - 3, duration: 800 + i * 120, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-      const pt = this.add.text(x, FLY - 16, price + '', { fontFamily: FONT, fontSize: '7px', color: '#ffd76a', stroke: '#0b0a14', strokeThickness: 2 }).setOrigin(0.5).setResolution(4).setDepth(14);
+      const pt = this.add.text(x, FLY - 16, price + '', { fontFamily: FONT, fontSize: '9px', color: '#ffd76a', stroke: '#0b0a14', strokeThickness: 2 }).setOrigin(0.5).setResolution(4).setDepth(14);
       return { id, i, x, price, s, pt };
     }).filter(Boolean);
     const d = Save.data;
@@ -1055,7 +1114,10 @@ class GameScene extends Phaser.Scene {
     });
     if (this.potionPick && this.potionPick.active && Math.abs(this.player.x - this.potionPick.x) < 12 && Math.abs(this.player.y - this.potionPick.y) < 22) {
       const pt = this.potionPick; this.rs.pt = 1; pt.g.destroy(); pt.destroy(); this.potionPick = null;
-      const run = this.run; if (run.hearts >= run.maxHearts) { run.maxHearts++; run.hearts++; this.ps.hearts = run.hearts; Snd.sfx('heal'); this.game.events.emit('banner', 'Cœur gagné', '+1 cœur maximum'); Save.save(); } else this.heal(1);
+      const run = this.run; run.maxHearts++; run.hearts = Math.min(run.maxHearts, run.hearts + 1); this.ps.hearts = run.hearts;
+      Snd.sfx('heal'); Snd.sfx('upgrade'); this.cameras.main.flash(300, 255, 240, 190); this.fx.explode(24, pt.x, pt.y);
+      (pt.extra || []).forEach(o => o.destroy());
+      this.game.events.emit('banner', 'Fruit céleste', '+1 cœur maximum'); Save.save();
     }
   }
   ladderAt() {
@@ -1112,7 +1174,8 @@ class GameScene extends Phaser.Scene {
   makeOrbs() {
     this.makeFamiliar();
     if (!this.ps.up.orbes || this.orbs) return;
-    this.orbs = [0, 1].map(i => ({ a: i * Math.PI, s: this.add.image(0, 0, 'orb').setTint(0xd8a8ff).setBlendMode('ADD').setDepth(22).setScale(1.2), g: this.add.image(0, 0, 'glow').setTint(0xb05cff).setAlpha(0.4).setScale(0.5).setBlendMode('ADD').setDepth(21) }));
+    const sun = this.ps.up.f_soleils, no = sun ? 3 : 2;
+    this.orbs = Array.from({ length: no }, (_, i) => ({ a: i * Math.PI * 2 / no, s: this.add.image(0, 0, 'orb').setTint(sun ? 0xffc070 : 0xd8a8ff).setBlendMode('ADD').setDepth(22).setScale(1.2), g: this.add.image(0, 0, 'glow').setTint(sun ? 0xff7a2a : 0xb05cff).setAlpha(0.4).setScale(0.5).setBlendMode('ADD').setDepth(21) }));
   }
   updateOrbs(dt) {
     if (!this.orbs) return;
@@ -1124,7 +1187,7 @@ class GameScene extends Phaser.Scene {
       const r = new Phaser.Geom.Rectangle(x - 4, y - 4, 8, 8);
       this.enemies.getChildren().slice().forEach(e => {
         if (e.dead || (e.orbCd && this.time.now < e.orbCd) || !hitTest(r, bodyRect(e))) return;
-        e.orbCd = this.time.now + 600; this.hurtEnemy(e, 0.5 * (1 + 0.5 * this.run.ups.filter(u => u === 'force').length), Math.sign(e.x - p.x) || 1, 60);
+        e.orbCd = this.time.now + 600; this.hurtEnemy(e, 0.5 * (1 + 0.5 * effUps(this.run).filter(u => u === 'force').length) * (this.ps.up.f_soleils ? 1.6 : 1), Math.sign(e.x - p.x) || 1, 60); if (this.ps.up.f_soleils && e.active && !e.dead) { if (!(e.burn > 0)) e.burnT = 0.5; e.burn = 3; }
       });
       this.hazards.getChildren().slice().forEach(h => { if (h.isOrb && hitTest(r, h.getBounds())) { if (h.g) h.g.destroy(); h.destroy(); } });
     });
@@ -1134,7 +1197,7 @@ class GameScene extends Phaser.Scene {
     let verb = null, act = null;
     if (!this.dead && !this.leaving) {
       if (this.stairs && Math.abs(p.x - this.stairs.x) < 16 && p.y > FLY - 40) { verb = 'Monter'; act = () => this.nextFloor(); }
-      if (!verb && this.doorX && Math.abs(p.x - this.doorX) < 18 && p.y > FLY - 40 && !this.locked) { verb = 'Sortir'; act = () => this.exitCastle(); }
+      if (!verb && this.mage && Math.abs(p.x - this.mage.x) < 30 && p.y > FLY - 50) { verb = 'Fusionner'; act = () => this.openFusion(); }
       if (!verb && this.npcs) this.npcs.forEach((n, i) => { if (!verb && Math.abs(p.x - n.s.x) < 30) { verb = 'Parler'; act = () => this.talk(n, i); } });
       const it = this.shopItemNear && this.shopItemNear();
       if (it) { verb = 'Acheter'; act = () => this.buyItem(it); this.game.events.emit('card', { id: it.id, price: it.price, potion: it.id === 'potion', afford: Save.data.coins >= it.price }); this.cardOn = true; }
@@ -1143,7 +1206,7 @@ class GameScene extends Phaser.Scene {
       if (!verb) this.chests.forEach(c => { if (!verb && !c.open && Math.abs(p.x - c.s.x) < 18 && Math.abs(p.y - c.s.y) < 24) { verb = 'Ouvrir'; act = () => this.openChest(c); } });
     }
     let soft = false;
-    if (!verb && !this.dead && !this.leaving && this.run.ups.includes('lasso')) {
+    if (!verb && !this.dead && !this.leaving && hasUp(this.run, 'lasso')) {
       soft = true; verb = this.run.lasso ? 'Épée' : 'Lasso';
       act = () => { this.run.lasso = !this.run.lasso; this.refreshStats(); Snd.sfx('select'); this.fx.explode(6, p.x, p.y); Save.save(); };
     }
@@ -1179,6 +1242,7 @@ class GameScene extends Phaser.Scene {
     this.updatePickups();
     this.updateHazards();
     this.updateNpcs();
+    this.updateSign();
     this.updateAction();
     this.updateWorld(dt);
     this.updateOrbs(dt);
@@ -1187,10 +1251,10 @@ class GameScene extends Phaser.Scene {
 
   }
 }
-Object.assign(GameScene.prototype, PlayerMixin);
+Object.assign(GameScene.prototype, PlayerMixin, FusionMixin);
 
 function bubble(scene, x, y, text) {
-  const t = scene.add.text(x, y, text, { fontFamily: FONT, fontSize: '8px', color: '#efeaff', backgroundColor: '#0b0a14dd', padding: { x: 4, y: 3 }, wordWrap: { width: 140 }, align: 'center' })
+  const t = scene.add.text(x, y, text, { fontFamily: FONT, fontSize: '9px', color: '#efeaff', backgroundColor: '#0b0a14dd', padding: { x: 4, y: 3 }, wordWrap: { width: 150 }, align: 'center' })
     .setOrigin(0.5, 1).setResolution(3).setDepth(40);
   const cam = scene.cameras.main;
   const half = t.width / 2;

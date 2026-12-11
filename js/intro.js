@@ -89,7 +89,7 @@ class IntroScene extends Phaser.Scene {
   create() {
     makeIntroArt(this);
     this.ctl = new Ctl(this); this.ctl.prime(); this.game.events.emit('hush'); document.body.classList.add('nopause');
-    const cam = this.cameras.main, z = Math.max(2, this.scale.width / 480);
+    const cam = this.cameras.main, z = Math.max(2, LW(this) / 480) * RES;
     this.z = z; cam.setZoom(z); cam.setBackgroundColor('#07051a');
     // calques (position finale, profondeur de parallaxe)
     this.layers = [];
@@ -122,13 +122,13 @@ class IntroScene extends Phaser.Scene {
     this.kt = 0; this.walking = false;
     this.time.delayedCall(5600, () => { this.walking = true; this.tweens.add({ targets: this, kt: 1, duration: 10500, ease: 'Sine.In' }); this.tweens.add({ targets: this, zoomK: 1.14, duration: 10500, ease: 'Sine.InOut' }); });
     // sous-titres
-    this.sub = this.add.text(0, 0, '', { fontFamily: TFONT, fontSize: '22px', fontStyle: '600', color: '#e9e2ff', align: 'center', stroke: '#07051a', strokeThickness: 5, wordWrap: { width: Math.min(820, this.scale.width - 80) } }).setOrigin(0.5).setAlpha(0);
+    this.sub = this.add.text(0, 0, '', { fontFamily: TFONT, fontSize: '22px', fontStyle: '600', color: '#e9e2ff', align: 'center', stroke: '#07051a', strokeThickness: 5, wordWrap: { width: Math.min(820, LW(this) - 80) } }).setOrigin(0.5).setAlpha(0);
     this.sub.setShadow(0, 0, '#3ee0b0', 8, true, false);
     const lines = [[1800, 'On raconte qu\'au-delà des collines se dresse le château le plus mystique du monde.'], [6600, 'Des trésors, des légendes… et personne n\'en est jamais revenu.'], [11400, 'Cette nuit, un petit chevalier a décidé d\'aller voir par lui-même.']];
     lines.forEach(([t, txt]) => this.time.delayedCall(t, () => { this.sub.setText(txt); this.tweens.add({ targets: this.sub, alpha: { from: 0, to: 1 }, duration: 700, hold: 3200, yoyo: true }); }));
     this.skip = this.add.text(0, 0, IS_TOUCH ? 'Touchez pour passer' : 'Appuie pour passer', { fontFamily: FONT, fontSize: '15px', color: '#8f86b8' }).setOrigin(1, 1).setAlpha(0);
     // textes sur une seconde caméra sans zoom
-    this.uiCam = this.cameras.add(0, 0, this.scale.width, this.scale.height);
+    this.uiCam = this.cameras.add(0, 0, this.scale.width, this.scale.height).setOrigin(0, 0).setZoom(RES);
     this.uiCam.ignore(this.layers); cam.ignore([this.sub, this.skip]);
     this.time.delayedCall(1200, () => this.tweens.add({ targets: this.skip, alpha: 0.8, duration: 500 }));
     this.time.delayedCall(16800, () => this.finish());
@@ -158,7 +158,7 @@ class IntroScene extends Phaser.Scene {
     this.kShadow.x = kx; this.kShadow.y = ky; this.kShadow.setScale(sc * 0.8, sc * 0.6);
     if (this.walking && k < 0.995) { this.stepT += dl; if (this.stepT > 260) { this.stepT = 0; this.knight.setTexture(this.knight.texture.key === 'ci_knight0' ? 'ci_knight1' : 'ci_knight0'); if (k < 0.5) Snd.sfx('skel_step'); } }
     if (k > 0.97) this.knight.setAlpha(Math.max(0, (1 - k) / 0.03));
-    this.sub.setPosition(this.scale.width / 2, this.scale.height - 56);
-    this.skip.setPosition(this.scale.width - 16, this.scale.height - 10);
+    this.sub.setPosition(LW(this) / 2, 540 - 56);
+    this.skip.setPosition(LW(this) - 16, 540 - 10);
   }
 }
