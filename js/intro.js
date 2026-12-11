@@ -12,6 +12,16 @@ function makeIntroArt(scene) {
     cols.forEach((col, i) => { c.fillStyle = col; c.fillRect(0, Math.floor(i * band), w, Math.ceil(band) + 1); if (i < cols.length - 1) { c.fillStyle = cols[i + 1]; for (let y = 0; y < 6; y++) for (let x = (y % 2) * 2; x < w; x += 4) if (y > 2 || x % 8 < 4) c.fillRect(x, Math.floor((i + 1) * band) - 6 + y, 2, 1); } });
     for (let i = 0; i < 260; i++) { const x = Math.floor(R() * w), y = Math.floor(R() * h * 0.8), b = R(); c.fillStyle = b > 0.9 ? '#ffffff' : b > 0.6 ? '#cfc8f0' : '#7a70a8'; c.fillRect(x, y, 1, 1); if (b > 0.97) { c.fillStyle = 'rgba(207,200,240,0.5)'; c.fillRect(x - 1, y, 3, 1); c.fillRect(x, y - 1, 1, 3); } }
   });
+  // « Alan » écrit en nuages, très discret
+  tex('ci_alan', 150, 60, (c, w, h) => {
+    const m = document.createElement('canvas'); m.width = w; m.height = h; const mc = m.getContext('2d');
+    mc.fillStyle = '#fff'; mc.font = 'bold 38px Georgia, serif'; mc.textAlign = 'center'; mc.textBaseline = 'middle'; mc.fillText('Alan', w / 2, h / 2 + 2);
+    const d = mc.getImageData(0, 0, w, h).data, Rr = seeded(31);
+    for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (d[(y * w + x) * 4 + 3] > 120 && Rr() < 0.55) {
+      const r = 2 + Rr() * 2.5; c.fillStyle = Rr() < 0.3 ? 'rgba(207,200,240,0.55)' : 'rgba(150,140,200,0.45)';
+      c.beginPath(); c.arc(x + Rr() * 2 - 1, y + Rr() * 2 - 1, r, 0, 7); c.fill();
+    }
+  });
   // lune avec cratères
   tex('ci_moon', 44, 44, (c) => {
     const P = new Pix(44, 44); P.e(22, 22, 20, 20, '#e9eeff'); shadeP(P, '#e9eeff', '#c8cff0', (x, y) => (x - 30) * (x - 30) + (y - 28) * (y - 28) < 260);
@@ -99,6 +109,10 @@ class IntroScene extends Phaser.Scene {
     this.tweens.add({ targets: halo, alpha: 0.25, duration: 2600, yoyo: true, repeat: -1 });
     L(this.add.image(330, 290, 'ci_moon'), 0.12);
     this.clouds = L(this.add.tileSprite(240, 330, 560, 90, 'clouds').setAlpha(0.7), 0.2);
+    // le nom dans les nuages : à peine visible, il dérive lentement
+    this.alan = L(this.add.image(150, 300, 'ci_alan').setAlpha(0).setScale(1.1), 0.16);
+    this.tweens.add({ targets: this.alan, alpha: 0.32, duration: 2500, delay: 500 });
+    this.tweens.add({ targets: this.alan, bx: 175, duration: 16000, ease: 'Sine.InOut' });
     L(this.add.image(240, 448, 'ci_mtnFar'), 0.35);
     L(this.add.image(240, 470, 'ci_mtnMid'), 0.55);
     L(this.add.image(240, 492, 'ci_pines'), 0.62);
