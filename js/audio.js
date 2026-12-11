@@ -53,6 +53,8 @@ const Snd = {
       case 'hurt': this.tone('sawtooth', 240, 50, 0.35, 0.25); this.noise(0.15, 0.3, 'lowpass', 1500, 200); break;
       case 'coin': this.tone('square', 988, 988, 0.05, 0.08); this.tone('square', 1319, 1319, 0.09, 0.08, 0.05); break;
       case 'chest': [523, 659, 784, 1047].forEach((f, i) => this.tone('square', f, f, 0.12, 0.09, i * 0.07)); break;
+      case 'cheatOn': [659, 880, 1175, 1568].forEach((f, i) => this.tone('square', f, f * 1.01, 0.09, 0.07, i * 0.05)); break;
+      case 'cheatOff': [1175, 880, 659, 440].forEach((f, i) => this.tone('square', f, f * 0.99, 0.09, 0.07, i * 0.05)); break;
       case 'upgrade': [392, 523, 659, 784, 1047, 1319].forEach((f, i) => this.tone('triangle', f, f, 0.25, 0.14, i * 0.06)); break;
       case 'roll': this.noise(0.22, 0.25, 'lowpass', 900, 200); break;
       case 'break': this.noise(0.35, 0.5, 'lowpass', 1200, 100); this.tone('square', 90, 40, 0.25, 0.2); break;

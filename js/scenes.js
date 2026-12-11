@@ -47,7 +47,7 @@ function centerWide(scene) { uiCam(scene); scene.cameras.main.setScroll(-(LW(sce
 class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
   create() {
-    makeAllTextures(this); makeFusionArt(this);
+    makeAllTextures(this); makeFusionArt(this); makeBoss2Art(this);
     Save.load(); Snd.on = Save.data.sound;
     const go = () => { const l = document.getElementById('loading'); if (l) l.remove(); this.scene.launch('Talk'); this.scene.start('Title'); };
     if (document.fonts && document.fonts.load) Promise.race([Promise.all([document.fonts.load('16px "Pixelify Sans"'), document.fonts.load('700 16px "Cinzel"')]), new Promise(r => setTimeout(r, 2500))]).then(go, go);
@@ -85,6 +85,7 @@ class TitleScene extends Phaser.Scene {
         this.cameras.main.fadeOut(400, 0, 0, 0); this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(d.cine ? 'Hub' : 'Intro'));
       } },
       { label: () => 'Cinématique d\'intro', act: () => { this.cameras.main.fadeOut(400, 0, 0, 0); this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Intro', { next: 'Title' })); } },
+      { label: () => 'Cinématique de fin', hide: () => !d.wins, act: () => { this.cameras.main.fadeOut(400, 0, 0, 0); this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('End')); } },
       { label: () => 'Hauts faits (' + Save.data.ach.length + '/' + ACH.length + ')', act: () => { this.scene.pause(); this.scene.launch('Ach'); } },
       { label: () => 'Son : ' + (Snd.on ? 'oui' : 'non'), act: () => { Snd.setOn(!Snd.on); d.sound = Snd.on; Save.save(); } },
       { label: () => this.confirmReset ? 'Tout effacer ? Confirme' : 'Recommencer à zéro', act: () => {
@@ -95,6 +96,7 @@ class TitleScene extends Phaser.Scene {
     const touch = document.body.classList.contains('touch');
     this.add.text(240, Math.min(260, 270 - top - 8), touch ? 'Touchez un choix pour commencer' : 'Flèches : bouger · ↑ : sauter · X : épée (↑+X en haut, ↓+X en l’air : rebond) · C : roulade · E : action · V : bombe · B : fiole', { fontFamily: FONT, fontSize: '7px', color: '#8f86b8' }).setOrigin(0.5).setResolution(3);
     if (d.souls || d.deaths) this.add.text(8, top + 6, (d.souls || 0) + ' âmes · ' + d.deaths + ' morts' + (d.wins ? ' · ' + d.wins + ' victoire' + (d.wins > 1 ? 's' : '') : ''), { fontFamily: FONT, fontSize: '7px', color: '#8f86b8' }).setResolution(3);
+    this.add.text(472, top + 6, 'v0.16', { fontFamily: FONT, fontSize: '8px', color: '#6a6290' }).setOrigin(1, 0).setResolution(3);
     Snd.play('title');
     cam.fadeIn(500, 0, 0, 0);
   }
@@ -237,7 +239,7 @@ class UIScene extends Phaser.Scene {
     bg.on('pointerdown', () => this.toggleBigMap());
     this.big = [bg, g, t, l, c];
   }
-  create() {
+  create() { this.godT = null;
     const W = uiCam(this); this.W = W;
     this.add.image(0, 0, 'vignette').setOrigin(0).setDisplaySize(W, 540).setAlpha(0.9);
     this.hearts = [];
@@ -291,6 +293,8 @@ class UIScene extends Phaser.Scene {
   }
   update() {
     const run = Save.data.run; if (!run) return;
+    if (!this.godT) this.godT = this.add.text(14, 128, '✦ Invincible', { fontFamily: FONT, fontSize: '12px', color: '#ffd76a', stroke: '#0b0a14', strokeThickness: 3 });
+    this.godT.setVisible(!!Save.data.god);
     if (this.hk !== run.hearts + '/' + run.maxHearts + (run.shield ? 's' : '')) {
       this.hk = run.hearts + '/' + run.maxHearts + (run.shield ? 's' : '');
       if (this.shieldG) { this.tweens.killTweensOf(this.shieldG); this.shieldG.destroy(); this.shieldG = null; }
@@ -420,7 +424,7 @@ class TalkScene extends Phaser.Scene {
     c.add(this.add.image(cx - w / 2 + 44, y + 42, cons ? cons.icon : 'ic_' + id).setScale(cons ? 4 : 3));
     c.add(this.add.text(cx - w / 2 + 86, y + 22, u.n, { fontFamily: TFONT, fontSize: '18px', fontStyle: '700', color: '#' + u.c.toString(16).padStart(6, '0') }).setOrigin(0, 0.5));
     c.add(this.add.text(cx - w / 2 + 86, y + 46, u.d, { fontFamily: FONT, fontSize: '14px', color: '#efeaff', wordWrap: { width: w - 110 } }).setOrigin(0, 0.5));
-    if (price !== undefined) c.add(this.add.text(cx - w / 2 + 86, y + 68, price + ' pièces' + (afford ? '' : ' · pas assez') + (cons ? ' · tu en as ' + have + '/' + cons.max : ''), { fontFamily: FONT, fontSize: '14px', color: afford ? '#ffd76a' : '#ff8a8a' }).setOrigin(0, 0.5));
+    if (price !== undefined) c.add(this.add.text(cx - w / 2 + 86, y + 68, price + ' pièces' + (afford ? '' : ' · pas assez') + (cons ? ' · tu en as ' + have + '/' + cons.max + ' · 1 seul achat par étage' : ''), { fontFamily: FONT, fontSize: '14px', color: afford ? '#ffd76a' : '#ff8a8a' }).setOrigin(0, 0.5));
     this.tweens.add({ targets: c, alpha: 1, duration: 160 });
   }
   hideCard(now) {
@@ -725,6 +729,7 @@ class VictoryScene extends Phaser.Scene {
     b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
     b.addEventListener('contextmenu', e => e.preventDefault());
   });
+  { const mx = document.getElementById('menuX'); if (mx) mx.addEventListener('pointerdown', e => { e.preventDefault(); closeMenus(); }); }
   const unlock = () => Snd.init();
   ['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, unlock, { passive: true }));
   const persist = () => { if (Save.data) Save.save(); };
@@ -748,6 +753,6 @@ class VictoryScene extends Phaser.Scene {
     physics: { default: 'arcade', arcade: { gravity: { y: 900 }, tileBias: 20, debug: false } },
     input: { gamepad: true, activePointers: 3 },
     audio: { noAudio: true },
-    scene: [BootScene, TitleScene, HubScene, GameScene, UIScene, PauseScene, DeathScene, VictoryScene, RouletteScene, TalkScene, SoulScene, AchScene, IntroScene, FusionScene]
+    scene: [BootScene, TitleScene, HubScene, GameScene, UIScene, PauseScene, DeathScene, VictoryScene, RouletteScene, TalkScene, SoulScene, AchScene, IntroScene, FusionScene, EndScene]
   });
 })();

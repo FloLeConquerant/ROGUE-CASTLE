@@ -59,7 +59,7 @@ const UPG = {
   seconde: { n: 'Seconde chance', d: 'Une fois par partie, tu te relèves avec 2 cœurs', p: 60, w: 0.35, c: 0x6ff7d0, s: 5 },
   // v0.12 : inspirés des grands roguelikes, à la sauce du château
   feu: { n: 'Lame ardente', d: 'Tes coups enflamment les ennemis (brûlure 3 s)', p: 40, c: 0xff7a2a },
-  crit: { n: 'Œil du bourreau', d: '+15 % de chances de coup critique (dégâts x2)', p: 35, c: 0xff3b3b },
+  crit: { n: 'Œil du bourreau', d: '+10 % de chances de coup critique (dégâts x2)', p: 35, c: 0xff3b3b },
   epines: { n: 'Armure à épines', d: 'Quand tu es touché, des épines blessent tout autour', p: 35, c: 0xb0b8d0 },
   pieds: { n: 'Bottes de plume', d: 'Tu cours 20 % plus vite', p: 25, c: 0xc9f0ff },
   ruee: { n: 'Charge du chevalier', d: 'Ta roulade blesse les ennemis traversés', p: 40, c: 0x7fd6ff },
@@ -74,6 +74,13 @@ const UPG = {
   familier: { n: 'Chauve-souris familière', d: 'Une petite chauve-souris te suit et tire sur les ennemis', p: 55, w: 0.6, c: 0xb05cff, s: 4 },
   voile: { n: 'Voile de la Veilleuse', d: 'Après un coup reçu, tu restes intouchable 2 fois plus longtemps', p: 40, c: 0x6ff7d0, s: 4 },
   faux: { n: 'Faux du fossoyeur', d: 'Arme : très longue portée, chaque ennemi vaincu a 1 chance sur 8 de rendre un cœur', p: 50, weapon: 1, c: 0xdfe4f5, s: 4 },
+  // v0.16 : pouvoirs à réveiller avec les âmes
+  elan: { n: 'Élan du chevalier', d: 'Juste après une roulade, ton prochain coup fait double dégâts', p: 35, c: 0x7fd6ff, s: 2 },
+  eclipse: { n: 'Lune noire', d: 'Toutes les 8 secondes, ton prochain coup frappe 3 fois plus fort', p: 45, c: 0x9a7aff, s: 3 },
+  nova: { n: 'Nova d\'âme', d: 'Quand tu es touché, une vague d\'âme blesse tous les ennemis de la salle', p: 45, c: 0x6ff7d0, s: 3 },
+  echo: { n: 'Écho fantôme', d: 'Un fantôme répète chacun de tes coups juste après toi (moitié des dégâts)', p: 55, w: 0.7, c: 0xb8a8ff, s: 4 },
+  cristal: { n: 'Cœur de cristal', d: '+2 cœurs maximum', p: 60, w: 0.5, c: 0xff8aa8, s: 4 },
+  pillard: { n: 'Pillard des gardiens', d: 'Chaque boss vaincu laisse aussi un pouvoir', p: 70, w: 0.35, c: 0xffd76a, s: 5 },
   // v0.15 : nouveaux pouvoirs de base (pas besoin d'âmes)
   saut: { n: 'Bottes à ressort', d: 'Tu sautes plus haut', p: 25, c: 0x9fe8a0 },
   planeur: { n: 'Cape de planeur', d: 'Garde le saut appuyé en tombant pour planer doucement', p: 30, c: 0x8a9aff },
@@ -82,7 +89,7 @@ const UPG = {
   aura: { n: 'Aura sacrée', d: 'Une aura dorée blesse les ennemis tout près de toi', p: 40, c: 0xffd76a },
   marteau: { n: 'Marteau du ciel', d: 'Rebondir sur un ennemi crée une onde de choc autour', p: 35, c: 0xdfe4f5 },
   regen: { n: 'Flamme de vie', d: 'Chaque salle nettoyée a 1 chance sur 4 de rendre 1 cœur', p: 40, w: 0.8, c: 0x6ff7a0 },
-  chance: { n: 'Trèfle du pendu', d: '+8 % de coups critiques et +25 % de pièces', p: 25, c: 0x6fd76a },
+  chance: { n: 'Trèfle du pendu', d: '+5 % de coups critiques et +25 % de pièces', p: 25, c: 0x6fd76a },
   combo: { n: 'Lame dansante', d: 'Plus ton combo monte, plus tu frappes fort (jusqu\'à +50 %)', p: 35, c: 0xff9ad0 },
   lance: { n: 'Lance du garde', d: 'Arme : longue portée, vitesse moyenne', p: 35, weapon: 1, c: 0xdfe4f5 },
   lune: { n: 'Rosée de lune', d: 'Tes fioles de sang rendent 2 cœurs au lieu d\'1', p: 25, c: 0xc8d8ff },
@@ -104,14 +111,14 @@ function applyPower(run, id) {
     if (F) F.of.forEach(k => { if (!WEAPONS[k]) run.ups.push(k); });
     run.weapon = id;
   }
-  else { run.ups.push(id); if (id === 'coeur') { run.maxHearts++; run.hearts++; } if (id === 'bouclier') run.shield = true; if (id === 'pacte') { run.maxHearts = Math.max(1, run.maxHearts - 1); run.hearts = Math.min(run.hearts, run.maxHearts); } }
+  else { run.ups.push(id); if (id === 'coeur') { run.maxHearts++; run.hearts++; } if (id === 'cristal') { run.maxHearts += 2; run.hearts += 2; } if (id === 'bouclier') run.shield = true; if (id === 'pacte') { run.maxHearts = Math.max(1, run.maxHearts - 1); run.hearts = Math.min(run.hearts, run.maxHearts); } }
 }
 const WEAPONS = {
   epee: { n: 'Petite épée', dmg: 1, reach: 20, dur: 0.24 },
   longue: { n: 'Épée longue', dmg: 1.6, reach: 28, dur: 0.34 },
   lasso: { n: 'Lasso', dmg: 0.8, reach: 42, dur: 0.32 },
   dague: { n: 'Dague rapide', dmg: 0.7, reach: 15, dur: 0.15 },
-  hache: { n: 'Hache du bourreau', dmg: 2.4, reach: 25, dur: 0.48 },
+  hache: { n: 'Hache du bourreau', dmg: 2.1, reach: 25, dur: 0.48 },
   faux: { n: 'Faux du fossoyeur', dmg: 1.15, reach: 36, dur: 0.32 },
   lance: { n: 'Lance du garde', dmg: 1.1, reach: 32, dur: 0.28 }
 };
@@ -247,7 +254,9 @@ function buildRoom(fl, room) {
   // Mur fissuré qui cache l'entrée de la salle secrète
   if (room.secret) {
     const wx = room.secret === 'L' ? 0 : w - 1;
-    for (let y = FL - 4; y < FL; y++) info.breaks.push({ x: wx, y });
+    // sanctuaire : un seul bloc de la taille du chevalier, le reste du mur est plein
+    if (room.subtle) { g[FL - 4][wx] = 0; g[FL - 3][wx] = 0; for (let y = FL - 2; y < FL; y++) info.breaks.push({ x: wx, y }); }
+    else for (let y = FL - 4; y < FL; y++) info.breaks.push({ x: wx, y });
   }
   // Pièges à pics
   const spiky = new Set(); info.spikes = []; info.pots = [];
@@ -316,6 +325,9 @@ function buildRoom(fl, room) {
       info.movers.push({ axis: 'y', x: x * TS, y: 9 * TS, a: 4 * TS, b: 10 * TS, len: 3, ph: R() });
     }
   }
+  // Découvertes rares : coffre maudit (embuscade puis trésor) et autel de prière (bénédiction… ou pas)
+  if (t === 'combat' && f >= 2 && R() < 0.09) { const x = groundSpot(); if (x !== null) info.chests.push({ x: x * TS + 8, y: FLY, cursed: true, coins: 0, item: 'up' }); }
+  else if (t === 'combat' && R() < 0.08) { const x = groundSpot(); if (x !== null && !info.lock) info.shrine = { x: x * TS + 8, y: FLY }; }
   // Petits coffres à pièces : rares et peu généreux
   if (t === 'combat' && R() < 0.15) { const x = groundSpot(); if (x !== null) info.chests.push({ x: x * TS + 8, y: FLY, small: true, coins: ri(R, 2, 4) + Math.floor(f / 3) }); }
   // Contenu de la salle secrète

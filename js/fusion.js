@@ -42,7 +42,7 @@ const FUSIONS = {
 // armes forgées
 Object.assign(WEAPONS, {
   // v0.15 : dégâts baissés (flo trouvait les armes forgées trop fortes), à peine au-dessus de l'arme d'origine
-  f_infernal: { n: 'Hache infernale', dmg: 2.5, reach: 26, dur: 0.46 },
+  f_infernal: { n: 'Hache infernale', dmg: 2.25, reach: 26, dur: 0.46 },
   f_tempete: { n: 'Épée tempête', dmg: 1.65, reach: 30, dur: 0.32 },
   f_crocs: { n: 'Crocs du vampire', dmg: 0.75, reach: 16, dur: 0.14 },
   f_faucheuse: { n: 'Faux de la Moisson', dmg: 1.2, reach: 38, dur: 0.32, heal: 0.16 },
@@ -108,6 +108,12 @@ Object.assign(ICONS, {
   chance: P => { for (const [x, y] of [[5, 5], [11, 5], [5, 10], [11, 10]]) P.e(x, y, 2.8, 2.8, '#3e9a3a'); P.e(8, 7.5, 2, 2, '#6fd76a'); P.p(5, 4, '#9ff79a').p(11, 4, '#9ff79a'); P.l(8, 9, 10, 15, '#2a6a2a'); },
   combo: P => { P.l(2, 13, 9, 2, '#dfe4f5').l(6, 14, 13, 3, '#ff9ad0').l(10, 15, 15, 6, '#dfe4f5'); P.p(9, 2, '#ffffff').p(13, 3, '#ffffff'); },
   lance: P => { P.l(2, 14, 11, 5, '#7a4a2a').l(3, 14, 12, 5, '#4a2c1a'); P.t(10, 4, 14, 2, 12, 6, '#dfe4f5'); P.t(12, 1, 15, 1, 14, 4, '#f2f5ff'); P.l(9, 7, 11, 9, '#ffd76a'); },
+  elan: P => { P.l(2, 12, 9, 5, '#7fd6ff').l(2, 9, 7, 4, '#4a8aaa').l(3, 14, 11, 7, '#4a8aaa'); P.t(9, 2, 14, 7, 8, 9, '#dfe4f5'); P.p(12, 4, '#ffffff'); },
+  eclipse: P => { P.e(8, 8, 6, 6, '#9a7aff'); P.e(8, 8, 5, 5, '#1a1030'); P.e(10, 7, 3.6, 3.6, null); for (const [x, y] of [[8, 1], [2, 11], [14, 11]]) P.p(x, y, '#d8c8ff'); },
+  nova: P => { P.e(8, 8, 6.5, 6.5, '#2fbf9a'); P.e(8, 8, 5, 5, null); P.e(8, 8, 3, 3, '#6ff7d0'); P.p(8, 8, '#ffffff'); P.p(1, 1, '#9ff7e0').p(14, 2, '#9ff7e0').p(2, 14, '#9ff7e0').p(14, 14, '#9ff7e0'); },
+  echo: P => { P.l(2, 13, 10, 3, '#5a4a8a').l(3, 13, 11, 3, '#5a4a8a'); P.l(5, 14, 13, 4, '#dfe4f5').l(6, 14, 14, 4, '#b8a8ff'); P.p(14, 3, '#ffffff'); },
+  cristal: P => { P.e(5, 6, 3, 3, '#ff8aa8').e(10, 6, 3, 3, '#ff8aa8').t(2, 7, 13, 7, 7.5, 13, '#ff8aa8'); P.l(5, 4, 9, 10, '#ffd0e0').l(10, 4, 7, 9, '#c05a7a'); P.p(4, 5, '#ffffff'); },
+  pillard: P => { P.r(3, 7, 10, 7, '#7a4a2a').r(3, 7, 10, 2, '#b8862b'); P.r(7, 9, 2, 2, '#ffd76a'); P.e(8, 4, 3, 2.4, '#e8e0cc'); P.p(7, 4, '#0b0a14').p(9, 4, '#0b0a14'); },
   lune: P => { P.e(8, 8, 6, 6, '#c8d8ff'); P.e(10.5, 6.5, 5, 5, null); P.p(4, 6, '#ffffff'); P.e(12, 12, 1.5, 2, '#ff5a6e'); }
 });
 // ---------- Pixel art : mage, creuset, fruit céleste, panneau du boss ----------
@@ -141,6 +147,14 @@ function makeFusionArt(scene) {
     P.l(7, 5, 7, 3, '#7a4a2a'); P.e(10, 3, 2.4, 1.2, '#6ff7d0'); P.p(11, 3, '#c9fff0');
     P.p(2, 2, '#ffffff').p(2, 1, '#fff4c0').p(2, 3, '#fff4c0').p(1, 2, '#fff4c0').p(3, 2, '#fff4c0');
     P.outline('#3a1a2a').tex(scene, 'fruit');
+  }
+  { // autel de prière : statue d'ange qui prie
+    const P = new Pix(16, 30), st = '#8a8aa8', st2 = '#5a5a78', hi = '#c8c8e0';
+    P.r(2, 24, 12, 6, st2).r(2, 24, 12, 1, hi); P.r(4, 20, 8, 4, st);
+    P.t(4, 20, 12, 20, 8, 8, st); P.e(8, 6, 2.6, 2.6, st); P.p(7, 6, '#0b0a14').p(9, 6, '#0b0a14');
+    P.t(3, 12, 0, 4, 5, 9, st2); P.t(13, 12, 16, 4, 11, 9, st2); P.l(8, 11, 8, 15, hi); P.p(7, 12, hi).p(9, 12, hi);
+    P.p(7, 7, '#9ff7e0').p(9, 7, '#9ff7e0');
+    P.outline().tex(scene, 'shrine');
   }
   { // panneau en bois : crâne et flèche rouge
     const P = new Pix(20, 24), w1 = '#8a5a3a', w2 = '#5b3b2a';
@@ -204,9 +218,21 @@ const FusionMixin = {
     if (fr.preFX) fr.preFX.addGlow(0xfff0b0, 3, 0, false, 0.1, 8);
     fr.g = halo; fr.extra = [rays, halo2, beam, ptc];
   },
+  // autel de prière : une seule prière par autel, le résultat est une surprise
+  pray() {
+    if (this.rs.pr || !this.shrine) return; this.rs.pr = 1; const sh = this.shrine; this.shrine = null; if (sh.gl) sh.gl.destroy();
+    const run = this.run, r = Math.random(), say = t => this.game.events.emit('say', { text: t, dur: 3000 });
+    Snd.sfx('heal'); this.fx.explode(14, sh.x, FLY - 20);
+    if (r < 0.3) { this.dropCoins(sh.x, FLY - 30, 10 + run.floor * 2); say('La statue pleure des larmes d\'or.'); }
+    else if (r < 0.52) { run.hearts = run.maxHearts; this.ps.hearts = run.hearts; Snd.sfx('heal'); say('Une chaleur douce t\'enveloppe. Tes blessures se referment.'); }
+    else if (r < 0.72 && run.hearts > 1) { run.hearts--; this.ps.hearts = run.hearts; this.cameras.main.flash(200, 120, 0, 30); say('La statue exige du sang… puis offre un présent.'); this.time.delayedCall(700, () => this.grantUpgrade(sh.x, FLY - 30)); }
+    else if (r < 0.86) { run.bombs = Math.min(6, (run.bombs || 0) + 2); this.syncItems(); say('Deux bombes poussiéreuses roulent au pied de la statue.'); }
+    else { Snd.sfx('roar'); say('Les yeux de la statue s\'allument. Tu n\'aurais pas dû.'); this.minions = this.minions || []; this.summon('bat', 2); this.roomHadEnemies = true; }
+    Save.save();
+  },
   openFusion() {
     if (this.rs.fz) { this.game.events.emit('say', { name: 'Le Mage Fusionneur', text: pick(Math.random, LINES.mageDone), dur: 2600 }); return; }
-    this.ps.atk = 0; this.slash.setVisible(false); this.slash2.setVisible(false); this.player.setVelocity(0, 0);
+    this.ps.atk = 0; this.slash.setVisible(false); this.slash2.setVisible(false); this.player.setVelocity(0, 0); this.cameras.main.resetFX();
     this.registry.set('fused', null);
     this.scene.pause(); this.scene.launch('Fusion');
     this.events.once('resume', () => {
@@ -222,25 +248,43 @@ const FusionMixin = {
 };
 
 // ---------- Écran de fusion ----------
+// Fermeture garantie : bouton ✕, bouton Retour, bouton tactile Roulade (« Retour »), Échap, et un bouton HTML
+// de secours (#menuX) qui marche même si le canevas ne répond plus. Le jeu derrière est masqué (plus fluide).
+function closeMenus() {
+  const g = window.ROQUE; if (!g) return;
+  const f = g.scene.getScene('Fusion');
+  if (f && (f.sys.isActive() || f.sys.isPaused())) { if (f.close) f.close(true); else f.scene.stop(); }
+  document.body.classList.remove('nopause', 'menu');
+  ['Game', 'UI'].forEach(k => { const sc = g.scene.getScene(k); if (sc) sc.sys.setVisible(true); });
+  const game = g.scene.getScene('Game'); if (game && game.sys.isPaused() && !g.scene.isActive('Roulette') && !g.scene.isActive('Pause')) game.scene.resume();
+}
 class FusionScene extends Phaser.Scene {
   constructor() { super('Fusion'); }
   create() {
-    this.ctl = new Ctl(this); this.ctl.prime(); this.game.events.emit('hush'); this.game.events.emit('uncard'); document.body.classList.add('nopause', 'menu');
-    uiCam(this); centerWide(this); this.add.rectangle(480, 270, 3000, 540, 0x07060f, 0.92);
+    this.closed = false; this.busy = false; this.ready = false; this.t0 = Date.now();
+    document.body.classList.add('nopause', 'menu');
+    this.rollB = document.querySelector('#touch .o'); if (this.rollB) { this.rollTxt = this.rollB.textContent === 'Retour' ? 'Roulade' : this.rollB.textContent; this.rollB.textContent = 'Retour'; }
+    try { this.build(); } catch (err) { console.error('Fusion :', err); this.close(true); }
+  }
+  build() {
+    this.ctl = new Ctl(this); this.ctl.prime(); this.game.events.emit('hush'); this.game.events.emit('uncard');
+    ['Game', 'UI'].forEach(k => { const sc = this.scene.get(k); if (sc) sc.sys.setVisible(false); });
+    centerWide(this); this.add.rectangle(480, 270, 3000, 540, 0x0b0816, 1);
     this.add.text(480, 34, 'Le Mage Fusionneur', { fontFamily: TFONT, fontSize: '28px', fontStyle: '700', color: '#e0c8ff' }).setOrigin(0.5).setShadow(0, 0, '#b05cff', 10, true, true);
     const g = this.add.graphics(); TalkScene.prototype.ornament.call(this, g, 480, 58, 560, 0xc898ff, 0.85);
     this.add.text(480, 78, 'Donne 2 pouvoirs : il en forge 1 plus puissant qui garde leurs effets. Une fusion par étage.', { fontFamily: FONT, fontSize: '14px', color: '#b9b0e0' }).setOrigin(0.5);
-    const run = Save.data.run, owned = fusionOwned(run);
-    const score = id => canFuse(run, id) ? 0 : FUSIONS[id].of.some(k => owned.includes(k)) ? 1 : 2;
-    this.ids = Object.keys(FUSIONS).sort((a, b) => score(a) - score(b));
-    this.nOk = this.ids.filter(id => score(id) === 0).length;
+    const run = Save.data.run, owned = fusionOwned(run), known = Save.data.fusions || [];
+    // on ne voit que les recettes possibles maintenant, et celles déjà découvertes : le reste est à trouver soi-même
+    this.ids = Object.keys(FUSIONS).filter(id => canFuse(run, id) || known.includes(id)).sort((a, b) => (canFuse(run, b) ? 1 : 0) - (canFuse(run, a) ? 1 : 0));
+    this.nOk = this.ids.filter(id => canFuse(run, id)).length;
+    const hidden = Object.keys(FUSIONS).length - this.ids.filter(id => known.includes(id) || canFuse(run, id)).length;
     this.list = this.add.container(0, 0);
-    const top = 100, bot = 452, RHt = 48;
+    const top = 96, bot = 440, RHt = 48;
     const mk = this.make.graphics({ add: false }); mk.fillStyle(0xffffff).fillRect(-1000, top, 3000, bot - top); this.list.setMask(mk.createGeometryMask());
     const name = k => k === 'epee' ? 'Petite épée' : UPG[k].n;
     this.rows = this.ids.map((id, i) => {
-      const F = FUSIONS[id], y = top + 24 + i * RHt, sc = score(id);
-      const bg = this.add.rectangle(480, y, 720, RHt - 6, 0x16121f, 0.92).setStrokeStyle(1, 0x51497a).setInteractive({ useHandCursor: true });
+      const F = FUSIONS[id], y = top + 24 + i * RHt, ok = canFuse(run, id);
+      const bg = this.add.rectangle(480, y, 720, RHt - 6, 0x16121f, 1).setStrokeStyle(1, 0x51497a).setInteractive({ useHandCursor: true });
       const icon = k => this.add.image(0, y, k === 'epee' ? 'ic_longue' : 'ic_' + k).setScale(1.8);
       const iA = icon(F.of[0]).setX(150), pl = this.add.text(176, y, '+', { fontFamily: FONT, fontSize: '16px', color: '#8f86b8' }).setOrigin(0.5), iB = icon(F.of[1]).setX(202);
       const ar = this.add.text(230, y, '→', { fontFamily: FONT, fontSize: '16px', color: '#c898ff' }).setOrigin(0.5);
@@ -248,61 +292,86 @@ class FusionScene extends Phaser.Scene {
       const n = this.add.text(290, y - 10, F.n, { fontFamily: TFONT, fontSize: '15px', fontStyle: '700', color: '#' + F.c.toString(16).padStart(6, '0') }).setOrigin(0, 0.5);
       const d = this.add.text(290, y + 9, F.d, { fontFamily: FONT, fontSize: '11px', color: '#b9b0e0', wordWrap: { width: 420 }, maxLines: 2 }).setOrigin(0, 0.5);
       const miss = F.of.filter(k => !owned.includes(k)).map(name);
-      const st = this.add.text(832, y, sc === 0 ? 'Possible !' : 'Il manque :\n' + miss.join(', '), { fontFamily: FONT, fontSize: sc === 0 ? '14px' : '11px', color: sc === 0 ? '#6ff7d0' : '#8a7aa0', align: 'right', wordWrap: { width: 130 } }).setOrigin(1, 0.5);
-      if (sc > 0) [iA, iB, iR].forEach((o, j) => o.setAlpha(owned.includes(F.of[j]) || j === 2 && sc === 0 ? 1 : 0.45));
-      bg.on('pointerup', (pt) => { if (this.dragged || this.busy) return; if (pt.worldY < top || pt.worldY > bot) return; if (this.sel === i) this.fuse(); else { this.sel = i; this.refresh(); } });
+      const st = this.add.text(832, y, ok ? 'Possible !' : 'Il manque :\n' + miss.join(', '), { fontFamily: FONT, fontSize: ok ? '14px' : '11px', color: ok ? '#6ff7d0' : '#8a7aa0', align: 'right', wordWrap: { width: 130 } }).setOrigin(1, 0.5);
+      if (!ok) [iA, iB, iR, n, d].forEach(o => o.setAlpha(0.5));
+      // un toucher ne fait que choisir : la fusion se confirme avec le bouton « Fusionner »
+      bg.on('pointerup', (pt) => { if (this.dragged || this.busy || this.closed || !this.isReady() || !this.freshDown) return; if (pt.worldY < top || pt.worldY > bot) return; if (this.sel !== i) { this.sel = i; this.armed = false; Snd.sfx('select'); this.refresh(); } });
       this.list.add([bg, iA, pl, iB, ar, iR, n, d, st]);
-      return { bg, id, ok: sc === 0 };
+      return { bg, id, ok };
     });
+    if (!this.rows.length) this.add.text(480, 230, 'Tu n\'as aucun pouvoir qui se marie avec un autre.\nOuvre des coffres, achète chez le marchand, puis reviens me voir.', { fontFamily: FONT, fontSize: '16px', color: '#cfc8f0', align: 'center', lineSpacing: 6 }).setOrigin(0.5);
+    this.add.text(480, 452, hidden > 0 ? hidden + ' recette' + (hidden > 1 ? 's' : '') + ' encore inconnue' + (hidden > 1 ? 's' : '') + '… À toi de les découvrir.' : 'Tu connais toutes les recettes du mage !', { fontFamily: FONT, fontSize: '12px', color: '#8a7aa0' }).setOrigin(0.5);
     this.top = top; this.RHt = RHt; this.view = bot - top;
     this.scroll = 0; this.maxScroll = Math.max(0, this.ids.length * RHt - this.view + 8);
-    this.input.on('pointerdown', (pt) => { this.dragY = pt.y; this.drag0 = this.scroll; this.dragged = false; });
+    this.input.on('pointerdown', (pt) => { this.dragY = pt.y; this.drag0 = this.scroll; this.dragged = false; this.freshDown = this.isReady(); });
     this.input.on('pointermove', (pt) => { if (!pt.isDown || this.dragY === undefined) return; const dy = (pt.y - this.dragY) / RES; if (Math.abs(dy) > 6) this.dragged = true; if (this.dragged) this.setScroll(this.drag0 - dy); });
     this.input.on('wheel', (pt, o, dx, dy) => this.setScroll(this.scroll + dy * 0.5));
-    this.back = this.add.text(480, 480, 'Retour', { fontFamily: FONT, fontSize: '18px', color: '#cfc8f0', padding: { x: 14, y: 4 } }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    this.back = this.add.text(480, 484, 'Retour', { fontFamily: FONT, fontSize: '20px', color: '#cfc8f0', backgroundColor: '#221a38', padding: { x: 22, y: 6 } }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     this.back.on('pointerdown', () => this.close());
-    // gros bouton ✕ en haut à droite + le bouton Roulade devient « Retour » : on peut toujours repartir
-    const xb = this.add.text(870, 34, '✕', { fontFamily: FONT, fontSize: '30px', color: '#efeaff', backgroundColor: '#2a1f44', padding: { x: 12, y: 2 } }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    this.fuseB = this.add.text(600, 484, '✦ Fusionner', { fontFamily: FONT, fontSize: '20px', color: '#0b0816', backgroundColor: '#6ff7d0', padding: { x: 22, y: 6 } }).setOrigin(0.5).setInteractive({ useHandCursor: true }).setVisible(false);
+    this.fuseB.on('pointerdown', () => { this.fuseDown = this.isReady() && !this.busy; });
+    this.fuseB.on('pointerup', () => { if (this.fuseDown && this.isReady() && !this.busy && !this.closed) this.fuse(); this.fuseDown = false; });
+    const xb = this.add.text(880, 34, '✕', { fontFamily: FONT, fontSize: '30px', color: '#efeaff', backgroundColor: '#2a1f44', padding: { x: 12, y: 2 } }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     xb.on('pointerdown', () => this.close());
-    this.rollB = document.querySelector('#touch .o'); if (this.rollB) { this.rollTxt = this.rollB.textContent; this.rollB.textContent = 'Retour'; }
-    this.msg = this.add.text(480, 514, this.nOk ? 'Touche une recette possible, puis touche-la encore pour fusionner.' : 'Aucune fusion possible pour l\'instant. Touche Retour ou ✕ pour partir.', { fontFamily: FONT, fontSize: '14px', color: '#ffd76a' }).setOrigin(0.5);
-    if (!IS_TOUCH) this.msg.setText(this.nOk ? 'Flèches pour choisir, Entrée ou X pour fusionner, Échap pour partir.' : 'Aucune fusion possible pour l\'instant : il te faut les 2 pouvoirs d\'une recette.');
-    this.sel = this.nOk ? 0 : this.rows.length; this.busy = false; this.refresh();
+    this.msg = this.add.text(480, 522, '', { fontFamily: FONT, fontSize: '13px', color: '#ffd76a' }).setOrigin(0.5);
+    this.msg.setText(this.nOk ? (IS_TOUCH ? 'Touche une recette pour la choisir, puis le bouton Fusionner.' : 'Flèches pour choisir, Entrée pour choisir puis Entrée encore pour confirmer, Échap pour partir.') : (IS_TOUCH ? 'Touche Retour pour partir.' : 'Échap ou Entrée pour partir.'));
+    // rien n'est choisi à l'ouverture : aucune fusion ne peut partir par accident
+    this.sel = this.rows.length; this.armed = false; this.refresh();
   }
   refresh() {
-    this.rows.forEach((r, i) => { const on = i === this.sel; r.bg.setStrokeStyle(on ? 2 : 1, on ? (r.ok ? 0x6ff7d0 : 0xc898ff) : r.ok ? 0x3e8a78 : 0x51497a).setFillStyle(on ? 0x2a1f44 : r.ok ? 0x182a2a : 0x16121f, 0.92); });
+    this.rows.forEach((r, i) => { const on = i === this.sel; r.bg.setStrokeStyle(on ? 2 : 1, on ? (r.ok ? 0x6ff7d0 : 0xc898ff) : r.ok ? 0x3e8a78 : 0x51497a).setFillStyle(on ? 0x2a1f44 : r.ok ? 0x182a2a : 0x16121f, 1); });
     if (this.sel < this.rows.length) { const y = this.sel * this.RHt; if (y - this.scroll > this.view - this.RHt - 4) this.setScroll(y - this.view + this.RHt + 4); else if (y - this.scroll < 0) this.setScroll(y); }
     this.back.setColor(this.sel === this.rows.length ? '#6ff7d0' : '#cfc8f0').setText(this.sel === this.rows.length ? '› Retour ‹' : 'Retour');
+    const r = this.rows[this.sel], can = !!(r && r.ok);
+    this.fuseB.setVisible(can); this.back.setX(can ? 360 : 480);
+    if (can) this.fuseB.setText(this.armed ? '✦ Confirmer ?' : '✦ Fusionner');
   }
+  isReady() { return Date.now() - this.t0 > 500; }
   setScroll(v) { this.scroll = Phaser.Math.Clamp(v, 0, this.maxScroll); this.list.y = -this.scroll; }
   fuse() {
     const r = this.rows[this.sel]; if (!r) return this.close();
     const run = Save.data.run, F = FUSIONS[r.id];
     if (!canFuse(run, r.id)) { Snd.sfx('deny'); this.msg.setText('Il te faut : ' + F.of.map(k => k === 'epee' ? 'Petite épée' : UPG[k].n).join(' + ')); return; }
-    this.busy = true; doFusion(run, r.id); Save.save(); this.registry.set('fused', r.id);
-    Snd.sfx('zap'); Snd.sfx('upgrade'); this.cameras.main.flash(300, 200, 140, 255);
-    const ov = this.add.rectangle(480, 270, 3000, 540, 0x07060f, 0.9);
+    this.busy = true; doFusion(run, r.id);
+    Save.data.fusions = Save.data.fusions || []; const isNew = !Save.data.fusions.includes(r.id); if (isNew) Save.data.fusions.push(r.id);
+    Save.save(); this.registry.set('fused', r.id);
+    Snd.sfx('zap'); Snd.sfx('upgrade');
+    // écran de résultat léger, qui se ferme d'un simple toucher (ou tout seul)
+    this.list.setVisible(false); this.fuseB.setVisible(false); this.back.setVisible(false);
+    this.add.rectangle(480, 270, 3000, 540, 0x0b0816, 1);
     const col = '#' + F.c.toString(16).padStart(6, '0');
-    const a = this.add.image(330, 230, F.of[0] === 'epee' ? 'ic_longue' : 'ic_' + F.of[0]).setScale(5), b = this.add.image(630, 230, 'ic_' + F.of[1]).setScale(5);
-    this.tweens.add({ targets: [a, b], x: 480, scale: 2, alpha: 0.2, duration: 650, ease: 'Cubic.In', onComplete: () => {
-      a.destroy(); b.destroy(); Snd.sfx('boom'); this.cameras.main.flash(250, 255, 255, 255);
-      this.add.particles(480, 230, 'px', { speed: { min: 80, max: 300 }, lifespan: 900, scale: { start: 3, end: 0 }, blendMode: 'ADD', tint: [F.c, 0xffffff, 0xb05cff], emitting: false }).explode(50);
-      this.add.image(480, 230, 'glow').setTint(F.c).setAlpha(0.5).setScale(3).setBlendMode('ADD');
-      const ic = this.add.image(480, 230, 'ic_' + r.id).setScale(1); this.tweens.add({ targets: ic, scale: 7, duration: 450, ease: 'Back.Out' });
-      this.add.text(480, 316, F.n, { fontFamily: TFONT, fontSize: '28px', fontStyle: '700', color: col, stroke: '#0b0a14', strokeThickness: 5 }).setOrigin(0.5).setShadow(0, 0, col, 12, true, true);
-      this.add.text(480, 354, F.d, { fontFamily: FONT, fontSize: '17px', color: '#efeaff', align: 'center', wordWrap: { width: 600 } }).setOrigin(0.5, 0);
-      this.time.delayedCall(800, () => { this.ready = true; this.add.text(480, 440, IS_TOUCH ? 'Touche l\'écran pour continuer' : 'Appuie sur une touche', { fontFamily: FONT, fontSize: '14px', color: '#8178b0' }).setOrigin(0.5); });
-      this.input.on('pointerdown', () => this.ready && this.close()); this.input.keyboard.on('keydown', () => this.ready && this.close());
-    } });
+    this.add.image(480, 210, 'glow').setTint(F.c).setAlpha(0.35).setScale(2.2).setBlendMode('ADD');
+    const ic = this.add.image(480, 210, 'ic_' + r.id).setScale(2); this.tweens.add({ targets: ic, scale: 6, duration: 350, ease: 'Back.Out' });
+    this.add.particles(480, 210, 'px', { speed: { min: 60, max: 220 }, lifespan: 700, scale: { start: 2, end: 0 }, blendMode: 'ADD', tint: [F.c, 0xffffff, 0xb05cff], emitting: false }).explode(24);
+    this.add.text(480, 300, F.n, { fontFamily: TFONT, fontSize: '28px', fontStyle: '700', color: col, stroke: '#0b0a14', strokeThickness: 5 }).setOrigin(0.5);
+    if (isNew) this.add.text(480, 270, '✦ Nouvelle recette découverte ✦', { fontFamily: FONT, fontSize: '14px', color: '#ffd76a' }).setOrigin(0.5);
+    this.add.text(480, 336, F.d, { fontFamily: FONT, fontSize: '17px', color: '#efeaff', align: 'center', wordWrap: { width: 600 } }).setOrigin(0.5, 0);
+    this.add.text(480, 440, IS_TOUCH ? 'Touche l\'écran pour continuer' : 'Appuie sur une touche pour continuer', { fontFamily: FONT, fontSize: '15px', color: '#8f86b8' }).setOrigin(0.5);
+    this.tDone = Date.now();
+    const go = () => { if (Date.now() - this.tDone > 350) this.close(); };
+    this.input.on('pointerdown', go); this.input.keyboard.on('keydown', go);
+    this.autoT = setTimeout(() => this.close(), 4000);
   }
-  close() { if (this.closed) return; this.closed = true; if (this.rollB) this.rollB.textContent = this.rollTxt || 'Roulade'; document.body.classList.remove('nopause', 'menu'); this.scene.stop(); this.scene.resume('Game'); }
+  close(force) {
+    if (this.closed) return; this.closed = true; clearTimeout(this.autoT);
+    if (this.rollB) this.rollB.textContent = this.rollTxt || 'Roulade';
+    document.body.classList.remove('nopause', 'menu');
+    ['Game', 'UI'].forEach(k => { const sc = this.scene.get(k); if (sc) sc.sys.setVisible(true); });
+    this.scene.stop(); this.scene.resume('Game');
+  }
   update() {
+    if (this.closed || !this.ctl) return;
     this.ctl.update();
-    if (this.busy) { if (this.ready && (Touch.attack || Touch.jump || Touch.act || this.ctl.pressed('confirm') || this.ctl.pressed('act'))) this.close(); return; }
+    if (this.busy) { if (Date.now() - this.tDone > 350 && (Touch.attack || Touch.jump || Touch.act || Touch.roll || this.ctl.pressed('confirm') || this.ctl.pressed('act') || this.ctl.pressed('roll') || this.ctl.pressed('back'))) this.close(); return; }
     const n = this.rows.length + 1;
     if (this.ctl.pressed('back') || this.ctl.pressed('roll') || this.ctl.pressed('pause')) return this.close();
-    if (this.ctl.pressed('up')) { this.sel = (this.sel + n - 1) % n; Snd.sfx('select'); this.refresh(); }
-    if (this.ctl.pressed('down')) { this.sel = (this.sel + 1) % n; Snd.sfx('select'); this.refresh(); }
-    if (this.ctl.pressed('confirm') || this.ctl.pressed('act')) { if (this.sel === this.rows.length || !this.nOk) this.close(); else this.fuse(); }
+    if (!this.isReady()) return;
+    if (this.ctl.pressed('up')) { this.sel = (this.sel + n - 1) % n; this.armed = false; Snd.sfx('select'); this.refresh(); }
+    if (this.ctl.pressed('down')) { this.sel = (this.sel + 1) % n; this.armed = false; Snd.sfx('select'); this.refresh(); }
+    // au clavier / à la manette : un 1er appui arme la fusion, le 2e la confirme
+    if (this.ctl.pressed('confirm') || this.ctl.pressed('act')) {
+      const r = this.rows[this.sel];
+      if (!r) this.close(); else if (!r.ok) this.fuse(); else if (!this.armed) { this.armed = true; Snd.sfx('select'); this.msg.setText('Appuie encore pour fusionner : ' + FUSIONS[r.id].n); this.refresh(); } else this.fuse();
+    }
   }
 }

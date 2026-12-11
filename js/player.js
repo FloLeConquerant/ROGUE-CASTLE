@@ -8,7 +8,7 @@ function statsFromRun(run) {
   const up = {}; ups.forEach(k => up[k] = true);
   return {
     up,
-    crit: 0.12 + (has('crit') ? 0.15 : 0) + (has('f_bourreau') ? 0.1 : 0) + (has('chance') ? 0.08 : 0), jumpK: has('f_envol') ? 1.22 : has('saut') ? 1.12 : 1, glide: has('f_envol') ? 26 : has('planeur') ? 42 : 0, critX: has('f_bourreau') ? 3 : 2,
+    crit: 0.05 + (has('crit') ? 0.1 : 0) + (has('f_bourreau') ? 0.08 : 0) + (has('chance') ? 0.05 : 0), jumpK: has('f_envol') ? 1.22 : has('saut') ? 1.12 : 1, glide: has('f_envol') ? 26 : has('planeur') ? 42 : 0, critX: has('f_bourreau') ? 3 : 2,
     speed: has('f_vent') ? 152 : has('pieds') ? 134 : 112,
     lasso, knock: lasso ? 330 : 130,
     dmg: wp.dmg * (1 + 0.5 * cnt('force')) * (has('pacte') ? 2 : 1) * (has('f_titan') ? 1.25 : 1) * (lasso && has('f_fouet') ? 1.6 : 1),
@@ -164,6 +164,16 @@ const PlayerMixin = {
     Snd.sfx('swing');
     if (this.onGround() && !down && !st.upA && !st.lasso) p.setVelocityX(st.face * 70);
     if (st.lasso) Snd.sfx('throw');
+    // écho fantôme : le même coup, rejoué un instant plus tard
+    if (st.up.echo && this.onAttack) this.time.delayedCall(200, () => {
+      if (!this.player || !this.player.active || this.dead) return;
+      const ghost = Object.assign({}, st, { hitSet: new Set(), dmg: st.dmg * 0.5, echo: true, down, upA: st.upA });
+      const sl = this.add.image(0, 0, 'slash').setBlendMode('ADD').setTint(0xb8a8ff).setAlpha(0.7).setDepth(21);
+      if (ghost.down) sl.setPosition(p.x, p.y + 13).setAngle(90); else if (ghost.upA) sl.setPosition(p.x, p.y - 15).setAngle(-90); else sl.setPosition(p.x + st.face * 6, p.y - 1).setFlipX(st.face < 0);
+      sl.setScale(st.reach / 20 * CHAR_SCALE); this.tweens.add({ targets: sl, alpha: 0, duration: 180, onComplete: () => sl.destroy() });
+      const save = { down: st.down, upA: st.upA }; st.down = ghost.down; st.upA = ghost.upA; const r = this.attackRect(); st.down = save.down; st.upA = save.upA;
+      this.onAttack(r, ghost);
+    });
     if (st.up.f_spectre && st.combo % 2 === 1 && this.spawnSpectral) { this.spawnSpectral(st.face); this.spawnSpectral(-st.face); }
     else if (st.combo === 2 && st.up.lame && this.spawnSpectral) this.spawnSpectral(st.face);
     if (st.up.grimoire && this.fireball && (st.up.f_brasier ? st.combo % 2 === 1 : st.combo === 2)) this.fireball(st.face);
