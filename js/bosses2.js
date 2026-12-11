@@ -232,3 +232,77 @@ const BossMixin = {
     }
   }
 };
+
+// ---------- v0.21 : chaque gardien a ses propres détails (accessoires, particules, lumière, surnom) ----------
+function makeBossDecoArt(scene) {
+  const px = (key, w, h, fn) => { const P = new Pix(w, h); fn(P); P.outline().tex(scene, key); };
+  // Boucher : tablier taché, hachoir dans le dos
+  px('bp_apron', 14, 15, P => { P.r(1, 0, 12, 15, '#d8d0c0'); P.r(1, 0, 1, 15, '#f0e8d8'); P.r(11, 0, 2, 15, '#a89e8a'); P.r(3, 4, 3, 2, '#9a1a2a'); P.r(8, 8, 3, 3, '#7a1020'); P.p(5, 11, '#9a1a2a').p(9, 3, '#9a1a2a'); P.r(0, 0, 14, 1, '#6a5040'); });
+  px('bp_cleaver', 14, 11, P => { P.r(0, 0, 9, 8, '#b8bcd0'); P.r(0, 0, 9, 1, '#e8ecff'); P.r(0, 7, 9, 1, '#7a7e98'); P.p(2, 2, '#4a4a5e'); P.r(9, 3, 5, 2, '#6a3a1a'); P.p(4, 5, '#9a1a2a').p(5, 6, '#9a1a2a'); });
+  // Maître d'Armes : plume et cape
+  px('bp_plume', 9, 13, P => { P.l(1, 12, 4, 3, '#e8e0f0'); P.l(2, 12, 6, 1, '#ffffff'); P.l(3, 12, 8, 4, '#c8b8e0'); P.p(1, 12, '#ffd76a'); });
+  px('bp_cape', 16, 24, P => { P.t(4, 0, 12, 0, 15, 24, '#6a1428'); P.t(4, 0, 0, 24, 15, 24, '#5a0e20'); P.l(4, 0, 0, 24, '#8a2440'); P.l(12, 0, 15, 24, '#3a0814'); P.r(4, 0, 9, 2, '#ffd76a'); });
+  // Champion Noir : cornes et manteau en lambeaux
+  px('bp_horns', 22, 11, P => { P.t(2, 10, 7, 10, 0, 0, '#2a2436'); P.t(15, 10, 20, 10, 22, 0, '#2a2436'); P.l(2, 9, 0, 0, '#4a4060'); P.l(20, 9, 21, 0, '#4a4060'); P.p(0, 0, '#ff3b3b'); P.p(21, 0, '#ff3b3b'); });
+  px('bp_mantle', 18, 26, P => { P.r(2, 0, 14, 18, '#0e0a14'); for (let x = 2; x < 16; x += 3) P.t(x, 18, x + 3, 18, x + 1, 26 - (x % 5), '#0e0a14'); P.l(2, 0, 2, 22, '#2a2040'); P.r(2, 0, 14, 2, '#5a1a2a'); });
+  // Gardien des Archives : capuche de bibliothécaire
+  px('bp_hood', 24, 16, P => { P.e(12, 9, 11, 8, '#3a1e52'); P.e(11, 8, 8, 6, '#4e2a6e'); P.r(5, 10, 14, 6, '#140a1e'); P.p(9, 12, '#c070ff').p(15, 12, '#c070ff'); P.l(12, 0, 12, 3, '#ffd76a'); });
+  // Capitaine de la Garde : grand bouclier, plumet rouge
+  px('bp_shield', 16, 26, P => { P.r(1, 0, 14, 20, '#5a6080'); P.t(1, 20, 15, 20, 8, 26, '#5a6080'); P.r(1, 0, 14, 2, '#9aa2c4'); P.r(1, 0, 1, 20, '#8a92b4'); P.r(7, 2, 2, 20, '#ffd76a'); P.r(3, 9, 10, 2, '#ffd76a'); P.e(8, 10, 2, 2, '#c84050'); });
+  px('bp_plumeG', 8, 12, P => { P.r(3, 4, 2, 8, '#8a6a2a'); P.e(4, 3, 3, 3.5, '#c8303a'); P.p(3, 1, '#ff6a6a'); });
+  // Rat-Savant : lunettes et fioles
+  px('bp_goggles', 12, 6, P => { P.e(3, 3, 2.5, 2.5, '#6a4a2a'); P.e(9, 3, 2.5, 2.5, '#6a4a2a'); P.e(3, 3, 1.5, 1.5, '#9affb0'); P.e(9, 3, 1.5, 1.5, '#9affb0'); P.r(5, 2, 2, 1, '#6a4a2a'); P.p(2, 2, '#ffffff'); });
+  px('bp_flasks', 16, 9, P => { P.r(0, 3, 16, 2, '#5a3a1a'); [[2, '#4ac060'], [7, '#c060ff'], [12, '#ffb040']].forEach(([x, c]) => { P.r(x, 0, 2, 3, '#9aa2c4'); P.e(x + 1, 6, 2, 2.5, c); }); });
+  // lampe du Geôlier
+  px('bp_lantern', 8, 11, P => { P.r(3, 0, 2, 2, '#4a4a5e'); P.r(1, 2, 6, 8, '#2e2e3e'); P.r(2, 3, 4, 6, '#7affb0'); P.r(1, 10, 6, 1, '#4a4a5e'); });
+  // page volante
+  px('bp_page', 7, 9, P => { P.r(0, 0, 7, 9, '#e8dcc0'); P.r(1, 2, 5, 1, '#8a7a60').r(1, 4, 4, 1, '#8a7a60').r(1, 6, 5, 1, '#8a7a60'); P.p(5, 0, '#c070ff'); });
+}
+// part = pièce du pantin suivie, (ox, oy) décalage local, dz = ordre d'affichage, sw = balancement
+const BOSS_DECO = {
+  ratroi: { epi: 'Seigneur des égouts', glow: 0xffd76a, fx: { tint: [0x3a3a3a, 0x2a2a2a], kind: 'flies' } },
+  geolier: { epi: 'Celui qui compte les clés', glow: 0x7affb0, props: [['bp_lantern', 'torso', -12, -6, 2.5, 6]], fx: { tint: [0x7affb0], kind: 'motes' } },
+  boucher: { epi: 'Il n\'a jamais rendu son tablier', glow: 0xff4a4a, props: [['bp_cleaver', 'torso', -11, -18, 2.5, 0, 35], ['bp_apron', 'torso', 2, -13, 3.5]], fx: { tint: [0x1a1a1a, 0x2a1010], kind: 'flies' } },
+  cuisinier: { epi: 'Le ragoût ne refroidit jamais', glow: 0xff8a3a, fx: { tint: [0xd8d0e0], kind: 'steam' } },
+  savant: { epi: 'Ses potions n\'ont jamais été testées… sauf sur lui', glow: 0x7aff8a, props: [['bp_goggles', 'head', 7, -6, 6.5], ['bp_flasks', 'body', -2, 0, 3.5]], fx: { tint: [0x7aff8a, 0xc8ffd0], kind: 'bubbles' } },
+  archives: { epi: 'Chaque page est une malédiction', glow: 0xb05cff, props: [['bp_hood', 'head', 0, -12, 5.5]], fx: { tint: [0xc070ff, 0x8a40d0], kind: 'runes' }, orbit: 'bp_page' },
+  duc: { epi: 'Personne ne l\'a jamais touché', glow: 0xff6a8a, props: [['bp_cape', 'torso', -9, -21, 2, 8], ['bp_plume', 'head', -2, -17, 5.5, 10]], fx: { tint: [0xff4a6a, 0xc8203a], kind: 'petals' } },
+  garde: { epi: 'Le mur vivant du château', glow: 0xffd76a, props: [['bp_shield', 'armF', 0, 14, 9.5], ['bp_plumeG', 'head', 0, -19, 5.5, 6]], fx: { tint: [0xffd76a], kind: 'motes' } },
+  champion: { epi: 'L\'ombre du Roi Noir', glow: 0xff2a2a, props: [['bp_mantle', 'torso', -9, -21, 2, 6], ['bp_horns', 'head', 0, -14, 5.5]], fx: { tint: [0x000000, 0x1a0a1a], kind: 'shadow' } },
+  roi: { epi: 'Le maître du château', glow: 0xff3b3b, fx: { tint: [0xff6a2a, 0xffb347], kind: 'embers' } }
+};
+Object.assign(BossMixin, {
+  decorateBoss(e) {
+    const D = BOSS_DECO[e.skin] || BOSS_DECO[e.kind]; e.deco = D; if (!D || !e.rig) return;
+    const rig = e.rig; e.props = [];
+    (D.props || []).forEach(([key, part, ox, oy, dz, sw, ang]) => {
+      if (!rig.parts[part]) return;
+      const im = this.add.image(0, 0, key).setOrigin(0.5, 0.5); im.dz = dz; rig.c.add(im); e.props.push({ im, part, ox, oy, sw: sw || 0, ang: ang || 0 });
+    });
+    rig.sort();
+    // lumière colorée sous le boss
+    e.light = this.add.image(e.x, FLY - 10, 'glow').setTint(D.glow).setAlpha(0.22).setScale(2.4, 1.2).setBlendMode('ADD').setDepth(8);
+    const F = D.fx, cfg = {
+      flies: { speed: { min: 10, max: 30 }, lifespan: 900, scale: { start: 0.9, end: 0.5 }, alpha: { start: 0.9, end: 0 }, frequency: 90, emitZone: { type: 'random', source: new Phaser.Geom.Circle(0, -30, 26) } },
+      motes: { speedY: { min: -20, max: -6 }, lifespan: 1600, scale: { start: 0.9, end: 0 }, alpha: { start: 0.8, end: 0 }, frequency: 160, blendMode: 'ADD', emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(-20, -50, 40, 40) } },
+      steam: { speedY: { min: -40, max: -18 }, speedX: { min: -8, max: 8 }, lifespan: 1400, scale: { start: 1.5, end: 3.5 }, alpha: { start: 0.35, end: 0 }, frequency: 110, emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(-16, -70, 32, 10) } },
+      bubbles: { speedY: { min: -30, max: -10 }, lifespan: 1200, scale: { start: 1.2, end: 0 }, alpha: { start: 0.9, end: 0 }, frequency: 140, blendMode: 'ADD', emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(-22, -30, 44, 20) } },
+      runes: { speed: { min: 6, max: 20 }, lifespan: 1500, scale: { start: 1.3, end: 0 }, alpha: { start: 0.9, end: 0 }, frequency: 100, blendMode: 'ADD', emitZone: { type: 'edge', source: new Phaser.Geom.Circle(0, -40, 34), quantity: 24 } },
+      petals: { speedY: { min: 12, max: 30 }, speedX: { min: -20, max: 20 }, lifespan: 1800, scale: { start: 1.1, end: 0.6 }, alpha: { start: 1, end: 0 }, rotate: { min: 0, max: 360 }, frequency: 180, emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(-30, -80, 60, 20) } },
+      shadow: { speedY: { min: -16, max: -4 }, speedX: { min: -6, max: 6 }, lifespan: 1100, scale: { start: 2.6, end: 0.5 }, alpha: { start: 0.55, end: 0 }, frequency: 50, emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(-14, -50, 28, 50) } },
+      embers: { speedY: { min: -40, max: -12 }, lifespan: 1500, scale: { start: 1.2, end: 0 }, alpha: { start: 0.9, end: 0 }, frequency: 90, blendMode: 'ADD', emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(-24, -60, 48, 60) } }
+    }[F.kind];
+    if (cfg) { e.pfx = this.add.particles(e.x, e.y, 'px', Object.assign({ tint: F.tint }, cfg)).setDepth(F.kind === 'shadow' ? 18 : 20); }
+    if (D.orbit) e.orbitP = [0, 1, 2, 3].map(i => this.add.image(e.x, e.y, D.orbit).setDepth(20).setScale(1.2));
+    e.once('destroy', () => { [e.light, e.pfx].forEach(o => o && o.destroy()); (e.orbitP || []).forEach(o => o.destroy()); });
+  },
+  updBossDeco(e, dt) {
+    if (!e.deco || !e.rig || e.rig.dead) return;
+    const t = this.time.now / 1000;
+    (e.props || []).forEach(p => { const pt = e.rig.parts[p.part]; if (!pt) return; const a = pt.angle * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+      p.im.setPosition(pt.x + p.ox * ca - p.oy * sa, pt.y + p.ox * sa + p.oy * ca).setAngle(pt.angle + p.ang + (p.sw ? Math.sin(t * 4 + p.ox) * p.sw - Phaser.Math.Clamp((e.body ? e.body.velocity.x * (e.face || 1) : 0) * 0.08, -12, 12) : 0)); p.im.setVisible(pt.visible !== false); p.im.setAlpha(e.rig.c.alpha); });
+    if (e.light) e.light.setPosition(e.x, FLY - 8).setAlpha(0.18 + Math.sin(t * 3) * 0.05);
+    if (e.pfx) e.pfx.setPosition(e.x, e.body ? e.body.bottom : e.y);
+    if (e.orbitP) e.orbitP.forEach((o, i) => { const a = t * 1.6 + i * Math.PI / 2; o.setPosition(e.x + Math.cos(a) * 34, e.y - 18 + Math.sin(a) * 14).setAngle(Math.sin(a) * 20).setDepth(Math.sin(a) > 0 ? 21 : 17).setAlpha(e.rig.c.alpha); });
+  }
+});

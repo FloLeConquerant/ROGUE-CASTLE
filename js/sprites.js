@@ -402,6 +402,11 @@ function makeAllTextures(scene) {
     g.addColorStop(0, 'rgba(5,3,12,0)'); g.addColorStop(1, 'rgba(5,3,12,0.85)');
     c.fillStyle = g; c.fillRect(0, 0, w, h);
   });
+  canvasTex(scene, 'vignetteW', 480, 270, (c, w, h) => {
+    const g = c.createRadialGradient(w / 2, h / 2, 110, w / 2, h / 2, 290);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,0.9)');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+  });
   makeSceneries(scene);
   makeExtras(scene);
   makeArt2(scene); makeSkinArt(scene); makeBossSkins(scene);

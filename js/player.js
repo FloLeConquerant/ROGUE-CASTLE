@@ -63,7 +63,7 @@ const PlayerMixin = {
     st.inv = Math.max(0, st.inv - dt); st.rollCd -= dt; st.atkCd -= dt; st.coy -= dt; st.buf -= dt; st.drop -= dt; st.lock -= dt; st.comboT -= dt;
     const onG = this.onGround();
     // bruits de pas, d'atterrissage (v0.18)
-    if (onG && !st.wasG && (st.fallV || 0) > 260) { Snd.sfx('land'); }
+    if (onG && !st.wasG && (st.fallV || 0) > 260) { Snd.sfx('land'); if (this.dustFx) { this.dustFx.explode(5, p.x - 6, b.bottom); this.dustFx.explode(5, p.x + 6, b.bottom); } }
     st.wasG = onG; if (!onG) st.fallV = b.velocity.y;
     if (onG && Math.abs(b.velocity.x) > 40 && st.rolling <= 0) { st.stepT = (st.stepT || 0) - dt; if (st.stepT <= 0) { st.stepT = 0.29; Snd.sfx('step'); } } else st.stepT = 0.08;
     if (onG) { st.coy = 0.1; st.jumps = st.maxJumps; st.airRoll = true; }
@@ -121,7 +121,9 @@ const PlayerMixin = {
         if (dir) st.face = dir; st.atk = 0; this.slash.setVisible(false);
         Snd.sfx('roll'); this.dust.explode(6, p.x, b.bottom);
       }
-      if (c.pressed('attack') && st.atkCd <= 0) this.startAttack(!onG && c.cur.down, c.cur.up && !c.cur.down);
+      // mémoire d'attaque : un appui juste avant la fin du coup précédent n'est pas perdu
+      if (c.pressed('attack')) st.abuf = 0.16; st.abuf = (st.abuf || 0) - dt;
+      if (st.abuf > 0 && st.atkCd <= 0) { st.abuf = 0; this.startAttack(!onG && c.cur.down, c.cur.up && !c.cur.down); }
     }
     if (st.atk > 0) {
       st.atk -= dt;

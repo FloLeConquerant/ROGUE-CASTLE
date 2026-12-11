@@ -43,6 +43,7 @@ class GameScene extends Phaser.Scene {
       else if (d.k === 'skull') this.add.image(d.x, d.y, 'skull').setDepth(11);
       else this.addDecor(d);
     });
+    this.ambientFx(info, TH, gold);
     const bossWait = this.room.type === 'boss' && !rs.h;
     info.torches.forEach(t => {
       if (bossWait) return; // dans l'antre du boss, ce sont ses braseros qui s'allument à ton arrivée
@@ -812,6 +813,8 @@ class GameScene extends Phaser.Scene {
     return c;
   }
   dropCoins(x, y, n) {
+    // v0.21 : environ 35 % de pièces en moins (flo en avait trop en fin de partie)
+    n = Math.floor(n * 0.65 + Math.random()); if (n <= 0) return;
     if (this.ps.up.aimant) n = Math.ceil(n * (this.ps.up.f_midas ? 2 : 1.5));
     if (this.ps.up.chance) n = Math.ceil(n * 1.25);
     const count = Math.min(n, 24), val = Math.ceil(n / count);
@@ -877,6 +880,27 @@ class GameScene extends Phaser.Scene {
     this.time.delayedCall(1500, () => { this.scene.stop('UI'); this.scene.start('Death', { floor, by }); });
   }
 
+  // rayons de lumière sous les fenêtres + poussière qui flotte (v0.21)
+  ambientFx(info, TH, gold) {
+    if (!this.textures.exists('shaft')) {
+      const cv = this.textures.createCanvas('shaft', 32, 128), x = cv.getContext();
+      for (let y = 0; y < 128; y++) { const a = 0.55 * (1 - y / 128) ** 1.4, w = 10 + y * 0.17; const g = x.createLinearGradient(16 - w, 0, 16 + w, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,' + a + ')'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, y, 32, 1); }
+      cv.refresh();
+    }
+    const wins = info.decor.filter(d => d.k === 'window');
+    wins.forEach((d, i) => {
+      const k = d.key || 'window', col = k === 'stained' ? 0xff8a6a : k === 'window' ? TH.glow : 0x9aa8ff;
+      const sh = this.add.image(d.x, d.y - 4, 'shaft').setOrigin(0.5, 0).setTint(col).setBlendMode('ADD').setDepth(3).setAlpha(0.16).setAngle(i % 2 ? 9 : -9);
+      sh.setDisplaySize(30, Math.max(40, FLY - d.y + 8));
+      this.tweens.add({ targets: sh, alpha: { from: 0.16, to: 0.32 }, duration: 2400 + i * 400, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    });
+    const W = this.W;
+    this.motes = this.add.particles(0, 0, 'px', {
+      x: { min: 0, max: W }, y: { min: 20, max: FLY - 6 }, speedX: { min: -5, max: 5 }, speedY: { min: -6, max: 3 },
+      lifespan: 5200, scale: { start: 0.7, end: 0.35 }, alpha: { onEmit: () => 0, onUpdate: (pt, k, t) => Math.sin(t * Math.PI) * 0.45 }, tint: gold ? [0xffd76a, 0xfff0c0] : [TH.glow, 0xc8c0e8],
+      frequency: 260, blendMode: 'ADD', maxAliveParticles: 30
+    }).setDepth(25);
+  }
   // ---------- boss ----------
   spawnBoss() {
     const kind = this.fl.bossKind, f = this.run.floor, hs = 1 + 0.15 * (f - 1);
@@ -902,6 +926,7 @@ class GameScene extends Phaser.Scene {
     if (kind === 'cuisinier') e.rig.sc = 1.6;
     if (kind === 'roi') { e.rig.sc = 1.05; e.rig.dy = -40; this.throne = this.add.image(x, FLY, 'throne').setOrigin(0.5, 1).setScale(2).setDepth(8); this.throne.setFlipX(e.face < 0); }
     e.rig.update(0.016);
+    if (this.decorateBoss) this.decorateBoss(e);
     e.once('destroy', () => e.rig.destroy(true));
     this.bossEntrance(e);
   }
@@ -944,7 +969,8 @@ class GameScene extends Phaser.Scene {
     Snd.sfx(kind === 'ratroi' ? 'rr_screech' : kind === 'bourreau' ? 'bo_laugh' : 'ge_roar'); Snd.sfx('roar');
     Snd.play(this.fl.bossMega ? 'mega' : 'boss', f);
     this.registry.set('boss', { name: e.bname, hp: e.hp, max: e.maxhp });
-    this.game.events.emit('banner', e.bname, this.fl.bossFinal ? 'Le maître du château' : this.fl.bossMega ? 'Grand gardien — ' + this.TH.name : 'Gardien de l\'étage ' + f);
+    const epi = e.deco && e.deco.epi;
+    this.game.events.emit('banner', e.bname, this.fl.bossFinal ? 'Le maître du château' : epi ? epi + ' — étage ' + f : this.fl.bossMega ? 'Grand gardien — ' + this.TH.name : 'Gardien de l\'étage ' + f);
   }
   seal(on, hidden) {
     const ex = this.room.ex, w = this.info.w, cx = this.info.cx;
@@ -1008,6 +1034,7 @@ class GameScene extends Phaser.Scene {
     e.st -= dt * sp;
     const onG = b.blocked.down;
     if (e.rig) e.rig.update(dt);
+    if (this.updBossDeco) this.updBossDeco(e, dt);
     if (e.state === 'sleep') { e.setVelocityX(0); return; }
     if (this.dead) { e.setVelocityX(0); return; }
     if (e.ai && this['ai_' + e.ai]) return this['ai_' + e.ai](e, dt, { p, dx, adx, b, ph2, sp: sp * (e.agg || 1), onG });

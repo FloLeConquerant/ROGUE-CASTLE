@@ -20,7 +20,7 @@ class Menu {
   }
   refresh() {
     this.texts.forEach((t, i) => {
-      const it = this.vis[i], label = typeof it.label === 'function' ? it.label() : it.label;
+      const it = this.vis[i]; if (!it || !t.active || !t.scene) return; const label = typeof it.label === 'function' ? it.label() : it.label;
       t.setText(i === this.sel ? '› ' + label + ' ‹' : label).setColor(i === this.sel ? '#6ff7d0' : '#cfc8f0');
     });
   }
@@ -47,7 +47,7 @@ function centerWide(scene) { uiCam(scene); scene.cameras.main.setScroll(-(LW(sce
 class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
   create() {
-    makeAllTextures(this); makeFusionArt(this); makeBoss2Art(this);
+    makeAllTextures(this); makeFusionArt(this); makeBoss2Art(this); makeBossDecoArt(this);
     Save.load(); Snd.on = Save.data.sound; Snd.volM = (Save.data.volM ?? 10) / 10; Snd.volS = (Save.data.volS ?? 10) / 10;
     const go = () => { const l = document.getElementById('loading'); if (l) l.remove(); this.scene.launch('Talk'); this.scene.start('Title'); };
     if (document.fonts && document.fonts.load) Promise.race([Promise.all([document.fonts.load('16px "Pixelify Sans"'), document.fonts.load('700 16px "Cinzel"')]), new Promise(r => setTimeout(r, 2500))]).then(go, go);
@@ -98,7 +98,7 @@ class TitleScene extends Phaser.Scene {
     this.add.text(240, Math.min(266, 276 - top - 8), touch ? '' : 'ZQSD ou flèches : bouger · Espace : sauter · Clic gauche : épée · Clic droit : roulade · E : action\nChanger les touches : menu « Paramètres »', { fontFamily: FONT, fontSize: '8px', color: '#b9b0e0', stroke: '#0b0a14', strokeThickness: 3, align: 'center', lineSpacing: 2 }).setOrigin(0.5, 1).setResolution(3);
     if (d.souls || d.deaths) this.add.text(8, top + 6, (d.souls || 0) + ' âmes · ' + d.deaths + ' morts' + (d.wins ? ' · ' + d.wins + ' victoire' + (d.wins > 1 ? 's' : '') : ''), { fontFamily: FONT, fontSize: '7px', color: '#8f86b8' }).setResolution(3);
     this.keysBox = null;
-    this.add.text(472, top + 6, 'v0.20', { fontFamily: FONT, fontSize: '8px', color: '#6a6290' }).setOrigin(1, 0).setResolution(3);
+    this.add.text(472, top + 6, 'v0.21', { fontFamily: FONT, fontSize: '8px', color: '#6a6290' }).setOrigin(1, 0).setResolution(3);
     Snd.play('title');
     cam.fadeIn(500, 0, 0, 0);
   }
@@ -255,7 +255,7 @@ class UIScene extends Phaser.Scene {
     bg.on('pointerdown', () => this.toggleBigMap());
     this.big = [bg, g, t, l, c];
   }
-  create() { this.godT = null; this.input.on('gameobjectdown', () => { Mouse.skip = true; });
+  create() { this.godT = null; this.lowV = null; this.input.on('gameobjectdown', () => { Mouse.skip = true; });
     const W = uiCam(this); this.W = W;
     this.add.image(0, 0, 'vignette').setOrigin(0).setDisplaySize(W, 540).setAlpha(0.9);
     this.hearts = [];
@@ -321,6 +321,10 @@ class UIScene extends Phaser.Scene {
     const run = Save.data.run; if (!run) return;
     if (!this.godT) this.godT = this.add.text(14, 128, '✦ Invincible', { fontFamily: FONT, fontSize: '12px', color: '#ffd76a', stroke: '#0b0a14', strokeThickness: 3 });
     this.godT.setVisible(!!Save.data.god);
+    // dernier cœur : bords de l'écran qui battent en rouge (v0.21)
+    const low = run.hearts === 1 && run.maxHearts > 1;
+    if (low && !this.lowV) { this.lowV = this.add.image(0, 0, 'vignetteW').setOrigin(0).setDisplaySize(this.W, 540).setTint(0xff2020).setBlendMode('ADD').setAlpha(0); this.tweens.add({ targets: this.lowV, alpha: { from: 0.04, to: 0.22 }, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.InOut' }); }
+    else if (!low && this.lowV) { this.tweens.killTweensOf(this.lowV); this.lowV.destroy(); this.lowV = null; }
     if (this.hk !== run.hearts + '/' + run.maxHearts + (run.shield ? 's' : '')) {
       this.hk = run.hearts + '/' + run.maxHearts + (run.shield ? 's' : '');
       if (this.shieldG) { this.tweens.killTweensOf(this.shieldG); this.shieldG.destroy(); this.shieldG = null; }
