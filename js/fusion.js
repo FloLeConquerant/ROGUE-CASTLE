@@ -69,7 +69,7 @@ const hasUp = (run, id) => effUps(run).includes(id);
 function fusionOwned(run) { return run.ups.filter(u => !FUSIONS[u]).concat(FUSIONS[run.weapon] ? [] : [run.weapon]); }
 function canFuse(run, id) { const o = fusionOwned(run); return FUSIONS[id].of.every(k => o.includes(k)); }
 function doFusion(run, id) {
-  const F = FUSIONS[id];
+  const F = FUSIONS[id]; markSeen(id);
   for (const k of F.of) {
     if (k === run.weapon) continue;
     const i = run.ups.indexOf(k); if (i >= 0) run.ups.splice(i, 1);
@@ -232,7 +232,7 @@ const FusionMixin = {
   },
   openFusion() {
     if (this.rs.fz) { this.game.events.emit('say', { name: 'Le Mage Fusionneur', text: pick(Math.random, LINES.mageDone), dur: 2600 }); return; }
-    this.ps.atk = 0; this.slash.setVisible(false); this.slash2.setVisible(false); this.player.setVelocity(0, 0); this.cameras.main.resetFX();
+    Snd.sfx('whoosh'); Snd.sfx('bell'); this.ps.atk = 0; this.slash.setVisible(false); this.slash2.setVisible(false); this.player.setVelocity(0, 0); this.cameras.main.resetFX();
     this.registry.set('fused', null);
     this.scene.pause(); this.scene.launch('Fusion');
     this.events.once('resume', () => {
@@ -252,6 +252,8 @@ const FusionMixin = {
 // de secours (#menuX) qui marche même si le canevas ne répond plus. Le jeu derrière est masqué (plus fluide).
 function closeMenus() {
   const g = window.ROQUE; if (!g) return;
+  const stg = g.scene.getScene('Settings'); if (stg && stg.sys.isActive()) { stg.close(); return; }
+  const col = g.scene.getScene('Collection'); if (col && col.sys.isActive()) { col.close(); return; }
   const f = g.scene.getScene('Fusion');
   if (f && (f.sys.isActive() || f.sys.isPaused())) { if (f.close) f.close(true); else f.scene.stop(); }
   document.body.classList.remove('nopause', 'menu');

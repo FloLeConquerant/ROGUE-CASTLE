@@ -8,8 +8,8 @@ const Snd = {
     try { const C = window.AudioContext || window.webkitAudioContext; this.ctx = new C(); } catch (e) { return; }
     const c = this.ctx;
     this.master = c.createGain(); this.master.gain.value = this.on ? 0.9 : 0; this.master.connect(c.destination);
-    this.music = c.createGain(); this.music.gain.value = 0.55;
-    this.sfxBus = c.createGain(); this.sfxBus.gain.value = 0.5;
+    this.music = c.createGain(); this.music.gain.value = 0.55 * (this.volM ?? 1);
+    this.sfxBus = c.createGain(); this.sfxBus.gain.value = 0.5 * (this.volS ?? 1);
     this.verb = c.createConvolver(); this.verb.buffer = this.impulse(3.2);
     const vg = c.createGain(); vg.gain.value = 0.7; this.verb.connect(vg); vg.connect(this.master);
     this.music.connect(this.master); this.music.connect(this.verb);
@@ -26,6 +26,15 @@ const Snd = {
     for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
     return b;
   },
+  // son qui ondule (grincement de porte, de bois)
+  wob(type, f, dur, vol, rate, cut) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime, o = c.createOscillator(), l = c.createOscillator(), lg = c.createGain(), fl = c.createBiquadFilter(), g = c.createGain();
+    o.type = type; o.frequency.value = f; l.frequency.value = rate; lg.gain.value = f * 0.12; l.connect(lg); lg.connect(o.frequency);
+    fl.type = 'lowpass'; fl.frequency.value = cut; g.gain.setValueAtTime(0.0008, t); g.gain.linearRampToValueAtTime(vol, t + dur * 0.3); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    o.connect(fl); fl.connect(g); g.connect(this.sfxBus); o.start(t); l.start(t); o.stop(t + dur + 0.05); l.stop(t + dur + 0.05);
+  },
+  setVol(m, s) { this.volM = m; this.volS = s; if (!this.ctx) return; this.music.gain.setTargetAtTime(0.55 * m, this.ctx.currentTime, 0.05); this.sfxBus.gain.setTargetAtTime(0.5 * s, this.ctx.currentTime, 0.05); },
   mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); },
 
   // ---------- Bruitages rétro ----------
@@ -72,8 +81,25 @@ const Snd = {
       case 'crit': this.tone('square', 880, 220, 0.12, 0.16); this.noise(0.1, 0.35, 'highpass', 3000, 1500); break;
       case 'clear': [523, 784, 1047].forEach((f, i) => this.tone('triangle', f, f, 0.18, 0.1, i * 0.08)); break;
       case 'tick': this.tone('square', 1400, 1100, 0.03, 0.05); break;
-      case 'select': this.tone('square', 660, 660, 0.05, 0.07); break;
-      case 'confirm': this.tone('square', 523, 523, 0.06, 0.08); this.tone('square', 784, 784, 0.1, 0.08, 0.06); break;
+      case 'select': this.tone('triangle', 392, 386, 0.12, 0.09); this.tone('sine', 784, 780, 0.18, 0.025); this.noise(0.04, 0.05, 'bandpass', 2500, 1800); break;
+      case 'confirm': this.tone('triangle', 294, 292, 0.5, 0.1); this.tone('sine', 587, 585, 0.6, 0.04, 0.02); this.tone('triangle', 440, 438, 0.45, 0.06, 0.07); break;
+      // ---------- bruitages sombres (v0.18) ----------
+      case 'step': this.noise(0.05, 0.05 + Math.random() * 0.03, 'lowpass', 700 + Math.random() * 400, 180); this.tone('sine', 90 + Math.random() * 30, 50, 0.05, 0.03); break;
+      case 'land': this.noise(0.12, 0.14, 'lowpass', 900, 120); this.tone('sine', 110, 40, 0.14, 0.09); break;
+      case 'whoosh': this.noise(0.35, 0.12, 'bandpass', 300, 1400); this.tone('sine', 70, 55, 0.4, 0.05); break;
+      case 'close': this.noise(0.25, 0.09, 'bandpass', 1400, 300); break;
+      case 'drip': { const f = 900 + Math.random() * 700; this.tone('sine', f, f * 2.2, 0.08, 0.06); this.tone('sine', f * 0.7, f * 1.6, 0.07, 0.025, 0.18); } break;
+      case 'wind': this.noise(2.6, 0.05, 'bandpass', 220 + Math.random() * 120, 520 + Math.random() * 300); this.noise(2.2, 0.03, 'bandpass', 700, 260, 0.6); break;
+      case 'chain': for (let i = 0; i < 4; i++) { const f = 2200 + Math.random() * 1600; this.tone('square', f, f * 0.98, 0.05, 0.018, i * (0.07 + Math.random() * 0.05)); this.noise(0.03, 0.03, 'highpass', 4000, 3000, i * 0.08); } break;
+      case 'creak': this.wob('sawtooth', 120 + Math.random() * 60, 0.9, 0.025, 7, 400); break;
+      case 'whisper': for (let i = 0; i < 5; i++) this.noise(0.18 + Math.random() * 0.15, 0.03, 'bandpass', 1800 + Math.random() * 2400, 900 + Math.random() * 1200, i * 0.16); break;
+      case 'bubble': for (let i = 0; i < 4; i++) { const f = 160 + Math.random() * 180; this.tone('sine', f, f * 2.4, 0.07, 0.05, i * (0.1 + Math.random() * 0.12)); } break;
+      case 'page': this.noise(0.18, 0.06, 'highpass', 3000, 1800); this.noise(0.12, 0.04, 'highpass', 2600, 2000, 0.2); break;
+      case 'clock': this.tone('square', 1700, 1650, 0.02, 0.03); this.tone('square', 1300, 1280, 0.02, 0.03, 0.5); break;
+      case 'bell': this.tone('sine', 98, 97, 3.2, 0.06); this.tone('sine', 196.5, 196, 2.6, 0.03); this.tone('sine', 293, 292, 1.8, 0.015); break;
+      case 'soul': [523, 659, 988].forEach((f, i) => this.tone('sine', f, f * 1.01, 0.5, 0.035, i * 0.08)); this.noise(0.5, 0.03, 'bandpass', 2400, 900); break;
+      case 'climb': this.noise(0.06, 0.05, 'bandpass', 900, 500); this.tone('sawtooth', 140, 120, 0.06, 0.015); break;
+      case 'bind': this.tone('triangle', 220, 218, 0.3, 0.08); this.tone('triangle', 330, 329, 0.35, 0.06, 0.08); break;
       case 'drop': this.tone('sine', 1800 + Math.random() * 600, 600, 0.15, 0.05); break;
       // ----- bestiaire : plusieurs bruits propres à chaque créature -----
       case 'rat_squeak': this.tone('square', 1900 + Math.random() * 400, 2700, 0.05, 0.05); this.tone('square', 2500, 1600, 0.07, 0.04, 0.06); break;

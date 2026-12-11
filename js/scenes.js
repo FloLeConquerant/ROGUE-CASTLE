@@ -48,7 +48,7 @@ class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
   create() {
     makeAllTextures(this); makeFusionArt(this); makeBoss2Art(this);
-    Save.load(); Snd.on = Save.data.sound;
+    Save.load(); Snd.on = Save.data.sound; Snd.volM = (Save.data.volM ?? 10) / 10; Snd.volS = (Save.data.volS ?? 10) / 10;
     const go = () => { const l = document.getElementById('loading'); if (l) l.remove(); this.scene.launch('Talk'); this.scene.start('Title'); };
     if (document.fonts && document.fonts.load) Promise.race([Promise.all([document.fonts.load('16px "Pixelify Sans"'), document.fonts.load('700 16px "Cinzel"')]), new Promise(r => setTimeout(r, 2500))]).then(go, go);
     else go();
@@ -77,7 +77,7 @@ class TitleScene extends Phaser.Scene {
     this.time.delayedCall(700, () => Meta.check());
     this.events.on('resume', () => { this.ctl.prime(); this.menu.refresh(); });
     this.confirmNew = 0; this.confirmReset = 0;
-    this.menu = new Menu(this, 240, 164, [
+    this.menu = new Menu(this, 240, 150, [
       { label: () => 'Continuer — étage ' + (d.run ? d.run.floor : 1), hide: () => !d.run, act: () => this.startRun() },
       { label: () => d.run ? (this.confirmNew ? 'Abandonner la partie ? Confirme' : 'Nouvelle partie') : 'Jouer', act: () => {
         if (d.run && !this.confirmNew) { this.confirmNew = 1; this.time.delayedCall(3000, () => { this.confirmNew = 0; this.menu.refresh(); }); return; }
@@ -86,19 +86,19 @@ class TitleScene extends Phaser.Scene {
       } },
       { label: () => 'Cinématique d\'intro', act: () => { this.cameras.main.fadeOut(400, 0, 0, 0); this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Intro', { next: 'Title' })); } },
       { label: () => 'Cinématique de fin', hide: () => !d.wins, act: () => { this.cameras.main.fadeOut(400, 0, 0, 0); this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('End')); } },
-      { label: () => 'Commandes', hide: () => document.body.classList.contains('touch'), act: () => this.showKeys() },
+      { label: () => 'Collection (' + (Save.data.seen || []).filter(k => UPG[k]).length + '/' + Object.keys(UPG).length + ')', act: () => { this.scene.pause(); this.scene.launch('Collection', { back: 'Title' }); } },
+      { label: () => 'Paramètres', act: () => { this.scene.pause(); this.scene.launch('Settings', { back: 'Title' }); } },
       { label: () => 'Hauts faits (' + Save.data.ach.length + '/' + ACH.length + ')', act: () => { this.scene.pause(); this.scene.launch('Ach'); } },
-      { label: () => 'Son : ' + (Snd.on ? 'oui' : 'non'), act: () => { Snd.setOn(!Snd.on); d.sound = Snd.on; Save.save(); } },
       { label: () => this.confirmReset ? 'Tout effacer ? Confirme' : 'Recommencer à zéro', act: () => {
         if (!this.confirmReset) { this.confirmReset = 1; this.time.delayedCall(3000, () => { this.confirmReset = 0; this.menu.refresh(); }); return; }
         Save.reset(); this.scene.restart();
       } }
-    ], { gap: 13, size: 11 });
+    ], { gap: 12, size: 11 });
     const touch = document.body.classList.contains('touch');
-    this.add.text(240, Math.min(266, 276 - top - 8), touch ? 'Touchez un choix pour commencer' : 'ZQSD ou flèches : bouger · Z : sauter · Clic gauche : épée · Clic droit : roulade · E : action\nToutes les touches : menu « Commandes »', { fontFamily: FONT, fontSize: '8px', color: '#b9b0e0', stroke: '#0b0a14', strokeThickness: 3, align: 'center', lineSpacing: 2 }).setOrigin(0.5, 1).setResolution(3);
+    this.add.text(240, Math.min(266, 276 - top - 8), touch ? '' : 'ZQSD ou flèches : bouger · Z : sauter · Clic gauche : épée · Clic droit : roulade · E : action\nChanger les touches : menu « Paramètres »', { fontFamily: FONT, fontSize: '8px', color: '#b9b0e0', stroke: '#0b0a14', strokeThickness: 3, align: 'center', lineSpacing: 2 }).setOrigin(0.5, 1).setResolution(3);
     if (d.souls || d.deaths) this.add.text(8, top + 6, (d.souls || 0) + ' âmes · ' + d.deaths + ' morts' + (d.wins ? ' · ' + d.wins + ' victoire' + (d.wins > 1 ? 's' : '') : ''), { fontFamily: FONT, fontSize: '7px', color: '#8f86b8' }).setResolution(3);
     this.keysBox = null;
-    this.add.text(472, top + 6, 'v0.17', { fontFamily: FONT, fontSize: '8px', color: '#6a6290' }).setOrigin(1, 0).setResolution(3);
+    this.add.text(472, top + 6, 'v0.18', { fontFamily: FONT, fontSize: '8px', color: '#6a6290' }).setOrigin(1, 0).setResolution(3);
     Snd.play('title');
     cam.fadeIn(500, 0, 0, 0);
   }
@@ -185,7 +185,8 @@ class HubScene extends Phaser.Scene {
   update(time, delta) {
     const dt = Math.min(delta, 50) / 1000, d = Save.data, p = this.player;
     this.ctl.update();
-    if (this.ctl.pressed('pause')) { this.scene.pause(); this.scene.launch('Pause', { hub: true }); return; }
+    if (this.ctl.pressed('pause')) { Snd.sfx('whoosh'); this.scene.pause(); this.scene.launch('Pause', { hub: true }); return; }
+    this.ambT = (this.ambT ?? 3) - dt; if (this.ambT <= 0) { this.ambT = 6 + Math.random() * 6; Snd.sfx(Math.random() < 0.6 ? 'wind' : 'creak'); }
     let verb = null, act = null;
     if (!d.hubChest && Math.abs(p.x - this.chestX) < 18) { verb = 'Ouvrir'; act = () => this.openHubChest(); }
     else if (p.x > 404) { verb = 'Entrer'; act = () => this.enter(); }
@@ -240,12 +241,12 @@ class UIScene extends Phaser.Scene {
   toggleBigMap() {
     const game = this.scene.get('Game'), run = Save.data.run;
     if (this.big) {
-      this.big.forEach(o => o.destroy()); this.big = null; Snd.sfx('select'); document.body.classList.remove('nopause');
+      this.big.forEach(o => o.destroy()); this.big = null; Snd.sfx('close'); document.body.classList.remove('nopause');
       if (this.scene.isPaused('Game')) this.scene.resume('Game');
       return;
     }
     if (!run || !game || !this.scene.isActive('Game') || game.dead || game.leaving) return;
-    this.scene.pause('Game'); Snd.sfx('select'); document.body.classList.add('nopause');
+    this.scene.pause('Game'); Snd.sfx('whoosh'); document.body.classList.add('nopause');
     const W = this.W, hw = Math.min(W / 2 - 40, 420), bg = this.add.rectangle(W / 2, 270, W, 540, 0x07060f, 0.82).setInteractive();
     const g = this.add.graphics(); drawMap(g, run, W / 2, 262, 46, 30, 14, hw, 200);
     const t = this.add.text(W / 2, 30, themeOf(run.floor).name + ' · étage ' + run.floor, { fontFamily: TFONT, fontSize: '24px', fontStyle: '700', color: '#e8d8a8', stroke: '#0b0a14', strokeThickness: 4 }).setOrigin(0.5);
@@ -267,7 +268,7 @@ class UIScene extends Phaser.Scene {
     this.mapG = this.add.graphics();
     // toucher la carte (ou M) l'affiche en grand
     this.add.zone(W - 92, 64, 156, 104).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.toggleBigMap());
-    this.input.keyboard.on('keydown-M', () => this.toggleBigMap()); this.input.keyboard.on('keydown-ESC', () => { if (this.big) this.toggleBigMap(); });
+    this.input.keyboard.on('keydown', e => { if (e.keyCode === KeyBind.code('map')) this.toggleBigMap(); }); this.input.keyboard.on('keydown-ESC', () => { if (this.big) this.toggleBigMap(); });
     this.bossG = this.add.graphics();
     this.bossT = this.add.text(W / 2, 478, '', { fontFamily: FONT, fontSize: '18px', color: '#ffdddd', stroke: '#0b0a14', strokeThickness: 4 }).setOrigin(0.5, 1);
     this.banT = this.add.text(W / 2, 120, '', { fontFamily: TFONT, fontSize: '34px', fontStyle: '700', color: '#efeaff', stroke: '#0b0a14', strokeThickness: 5, align: 'center' }).setOrigin(0.5).setAlpha(0);
@@ -280,9 +281,9 @@ class UIScene extends Phaser.Scene {
     this.comboT = this.add.text(W - 18, 132, '', { fontFamily: FONT, fontSize: '26px', color: '#ffb347', stroke: '#0b0a14', strokeThickness: 6 }).setOrigin(1, 0.5);
     this.comboS = this.add.text(W - 18, 156, '', { fontFamily: FONT, fontSize: '13px', color: '#ffd76a', stroke: '#0b0a14', strokeThickness: 4 }).setOrigin(1, 0.5);
     this.upIcons = []; this.upKey = '';
-    const onToast = id => this.toast(id);
-    this.game.events.on('toast', onToast);
-    this.events.once('shutdown', () => this.game.events.off('toast', onToast));
+    const onToast = id => this.toast(id), onMini = id => this.toastMini(id);
+    this.game.events.on('toast', onToast); this.game.events.on('toastMini', onMini);
+    this.events.once('shutdown', () => { this.game.events.off('toast', onToast); this.game.events.off('toastMini', onMini); });
     const onCombo = n => { this.banner('Combo x' + n + ' !', 'Continue sans te faire toucher'); };
     this.game.events.on('combo', onCombo);
     this.events.once('shutdown', () => this.game.events.off('combo', onCombo));
@@ -298,6 +299,16 @@ class UIScene extends Phaser.Scene {
     c.add(this.add.image(-180, 0, 'ic_' + id).setScale(2.6)); c.add([tN, tD]);
     this.tweens.add({ targets: c, alpha: 1, y: 252, duration: 250 });
     this.tweens.add({ targets: c, alpha: 0, delay: 3200, duration: 500, onComplete: () => c.destroy() });
+  }
+  // petite notification discrète sous les cœurs (pouvoir qui se déclenche : Flamme de vie, vampire…)
+  toastMini(id) {
+    const u = UPG[id]; if (!u) return;
+    if (this.miniC) this.miniC.destroy();
+    const c = this.miniC = this.add.container(20, 150).setAlpha(0);
+    c.add(this.add.image(8, 0, 'ic_' + id).setScale(1.3));
+    c.add(this.add.text(20, 0, '+1 ♥  ' + u.n, { fontFamily: FONT, fontSize: '12px', color: '#' + u.c.toString(16).padStart(6, '0'), stroke: '#0b0a14', strokeThickness: 3 }).setOrigin(0, 0.5));
+    this.tweens.add({ targets: c, alpha: 1, x: 24, duration: 200 });
+    this.tweens.add({ targets: c, alpha: 0, delay: 1800, duration: 400, onComplete: () => c.destroy() });
   }
   banner(a, b) {
     this.tweens.killTweensOf([this.banT, this.banS]);
@@ -647,13 +658,16 @@ class PauseScene extends Phaser.Scene {
       else ups.forEach((k, i) => { const y = 120 + i * 26; this.add.image(652, y, 'ic_' + k).setScale(1.4); this.add.text(670, y, UPG[k].n, { fontFamily: FONT, fontSize: '14px', color: '#efeaff' }).setOrigin(0, 0.5); });
       this.add.text(330, 400, themeOf(run.floor).name + ' · étage ' + run.floor + '   ■ toi  ● repos  ● boss', { fontFamily: FONT, fontSize: '14px', color: '#8f86b8' }).setOrigin(0.5);
     }
-    this.menu = new Menu(this, 480, 440, [
+    this.events.on('resume', () => { this.ctl.prime(); this.menu.refresh(); });
+    this.menu = new Menu(this, 480, 400, [
       { label: 'Reprendre', act: () => this.close() },
       { label: () => 'Son : ' + (Snd.on ? 'oui' : 'non'), act: () => { Snd.setOn(!Snd.on); Save.data.sound = Snd.on; Save.save(); } },
+      { label: 'Collection', act: () => { this.scene.pause(); this.scene.launch('Collection', { back: 'Pause' }); } },
+      { label: 'Paramètres', act: () => { this.scene.pause(); this.scene.launch('Settings', { back: 'Pause' }); } },
       { label: () => this.hub ? 'Retour à l\'accueil' : 'Menu d\'accueil (partie gardée)', act: () => this.quit() }
-    ], { gap: 30, size: 20, res: 1 });
+    ], { gap: 27, size: 19, res: 1 });
   }
-  close() { this.scene.stop(); this.scene.resume(this.hub ? 'Hub' : 'Game'); }
+  close() { Snd.sfx('close'); this.scene.stop(); this.scene.resume(this.hub ? 'Hub' : 'Game'); }
   quit() {
     Save.save(); Snd.stop(); document.body.classList.remove('ladder');
     ['Game', 'UI', 'Hub'].forEach(k => { if (this.scene.isActive(k) || this.scene.isPaused(k)) this.scene.stop(k); });
@@ -768,6 +782,6 @@ class VictoryScene extends Phaser.Scene {
     physics: { default: 'arcade', arcade: { gravity: { y: 900 }, tileBias: 20, debug: false } },
     input: { gamepad: true, activePointers: 3 },
     audio: { noAudio: true },
-    scene: [BootScene, TitleScene, HubScene, GameScene, UIScene, PauseScene, DeathScene, VictoryScene, RouletteScene, TalkScene, SoulScene, AchScene, IntroScene, FusionScene, EndScene]
+    scene: [BootScene, TitleScene, HubScene, GameScene, UIScene, PauseScene, DeathScene, VictoryScene, RouletteScene, TalkScene, SoulScene, AchScene, IntroScene, FusionScene, EndScene, SettingsScene, CollectionScene]
   });
 })();

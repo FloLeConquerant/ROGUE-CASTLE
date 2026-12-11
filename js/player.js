@@ -62,6 +62,10 @@ const PlayerMixin = {
     const p = this.player, c = this.ctl, b = p.body, st = this.ps;
     st.inv = Math.max(0, st.inv - dt); st.rollCd -= dt; st.atkCd -= dt; st.coy -= dt; st.buf -= dt; st.drop -= dt; st.lock -= dt; st.comboT -= dt;
     const onG = this.onGround();
+    // bruits de pas, d'atterrissage (v0.18)
+    if (onG && !st.wasG && (st.fallV || 0) > 260) { Snd.sfx('land'); }
+    st.wasG = onG; if (!onG) st.fallV = b.velocity.y;
+    if (onG && Math.abs(b.velocity.x) > 40 && st.rolling <= 0) { st.stepT = (st.stepT || 0) - dt; if (st.stepT <= 0) { st.stepT = 0.29; Snd.sfx('step'); } } else st.stepT = 0.08;
     if (onG) { st.coy = 0.1; st.jumps = st.maxJumps; st.airRoll = true; }
     if (c.pressed('jump')) st.buf = 0.13;
     const dir = (c.cur.right ? 1 : 0) - (c.cur.left ? 1 : 0);
@@ -74,6 +78,7 @@ const PlayerMixin = {
     if (st.climb) {
       const l = st.climb; st.drop = 0.1; st.buf = 0;
       const vy = (c.cur.jump || c.cur.up) ? -78 : c.cur.down ? 90 : 0;
+      if (vy) { st.climbT = (st.climbT || 0) - dt; if (st.climbT <= 0) { st.climbT = 0.32; Snd.sfx('climb'); } }
       p.x = Phaser.Math.Linear(p.x, l.x, 0.4); p.setVelocity(0, vy);
       st.anim += Math.abs(vy) * dt * 0.12; p.setTexture(Math.floor(st.anim) % 2 ? 'k_jump' : 'k_fall'); p.setFlipX(Math.floor(st.anim) % 2 === 0);
       const leave = dir !== 0 && c.pressed(dir > 0 ? 'right' : 'left');
