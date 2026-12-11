@@ -93,10 +93,22 @@ class GameScene extends Phaser.Scene {
     rs.p = rs.p || [];
     this.pots = info.pots.map((pt, i) => rs.p.includes(i) ? null : { s: this.add.image(pt.x, pt.y, 'pot').setOrigin(0.5, 1).setScale(CHAR_SCALE).setDepth(12), d: pt, i }).filter(Boolean);
     // murs fissurés
-    if (!rs.b) info.breaks.forEach(bk => {
-      const s = this.breaks.create(bk.x * TS + 8, bk.y * TS + 8, 'crack'); s.setDepth(10);
-      // mur du sanctuaire : on le dessine comme un mur normal, avec une fissure à peine visible
-      if (info.subtle) { s.setAlpha(0.01); const cv = this.add.image(bk.x * TS, bk.y * TS, tkey).setOrigin(0, 0).setCrop(0, 0, 16, 16).setDepth(9); const dg = this.add.graphics().setDepth(10); if (bk.y === FL - 1) { const x0 = bk.x * TS + (bk.x === 0 ? 11 : 4), y0 = bk.y * TS + 5; dg.fillStyle(0xb8b0e0, 0.55).fillRect(x0, y0, 1, 1).fillRect(x0 + 1, y0 + 1, 1, 1).fillRect(x0 + 1, y0 + 2, 1, 1); } s.on('destroy', () => { cv.destroy(); dg.destroy(); }); }
+    if (!rs.b) info.breaks.forEach((bk, bi) => {
+      const s = this.breaks.create(bk.x * TS + 8, bk.y * TS + 8, 'crack'); s.setDepth(10).setAlpha(0.01);
+      // le mur cassable prend la tuile du décor de l'étage (couleurs, texture) : seul un tout petit indice le trahit
+      const T = info.tiles, isB = (x, y) => info.breaks.some(o => o.x === x && o.y === y);
+      const solid = (x, y) => T[y] && T[y][x] !== undefined && T[y][x] >= 0 && T[y][x] !== 2 && !isB(x, y);
+      let idx = 0; for (let dy = -1; dy >= -8; dy--) if (solid(bk.x, bk.y + dy)) { idx = T[bk.y + dy][bk.x]; break; } // même colonne de mur, au-dessus (le sol en dessous a une autre bordure)
+      const tc = ts.getTileTextureCoordinates(idx) || { x: 0, y: 0 };
+      const cv = this.add.image(bk.x * TS - tc.x, bk.y * TS - tc.y, tkey).setOrigin(0, 0).setCrop(tc.x, tc.y, 16, 16).setDepth(10);
+      const dg = this.add.graphics().setDepth(10);
+      const last = info.breaks.reduce((m, o) => o.y > m.y ? o : m, info.breaks[0]);
+      if (bk === last) {
+        const x0 = bk.x * TS + (bk.x === 0 ? 10 : 5), y0 = bk.y * TS + 4;
+        if (info.subtle) dg.fillStyle(0xb8b0e0, 0.5).fillRect(x0, y0, 1, 1).fillRect(x0 + 1, y0 + 1, 1, 1).fillRect(x0 + 1, y0 + 2, 1, 1);
+        else { dg.fillStyle(0x000000, 0.4); [[0, 0], [1, 1], [1, 2], [0, 3], [1, 4], [2, 5]].forEach(([a, b]) => dg.fillRect(x0 + a, y0 + b, 1, 1)); dg.fillStyle(0x6ff7d0, 0.3).fillRect(x0 + 2, y0 + 2, 1, 1); }
+      }
+      s.on('destroy', () => { cv.destroy(); dg.destroy(); });
     });
     this.breakHp = info.subtle ? 5 : 3;
     if (!rs.cp && info.decor.some(d => d.coinPile)) { rs.cp = 1; info.decor.filter(d => d.coinPile).forEach(d => this.makeCoin(d.x, d.y, 0, 0)); }
@@ -661,7 +673,12 @@ class GameScene extends Phaser.Scene {
         g.lineStyle(1, 0xfff2b0, 0.18).strokeCircle(p.x, p.y, R - 3);
         for (let i = 0; i < 6; i++) { const a = t * 1.4 + i * Math.PI / 3; g.fillStyle(0xfff2b0, 0.7).fillCircle(p.x + Math.cos(a) * R, p.y + Math.sin(a) * R, 1.2); } }
       this.auraT -= dt;
-      if (this.auraT <= 0) { this.auraT = 1; let hit = false; this.enemies.getChildren().slice().forEach(e => { if (!e.dead && e.active && !e.harmless && Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) < R) { hit = true; this.hurtEnemy(e, st.up.f_sanctuaire ? 0.8 : 0.4, 0, 0, false, true); } }); if (hit) this.tweens.add({ targets: this.auraG, alpha: { from: 0.45, to: 0.18 }, duration: 300 }); }
+      if (this.auraT <= 0) {
+        // l'aura brûle doucement : un peu de dégâts toutes les 0,6 s, avec une étincelle dorée sur chaque ennemi touché
+        this.auraT = 0.6; let hit = false; const dmg = (st.dmg || 1) * (st.up.f_sanctuaire ? 0.6 : 0.35);
+        this.enemies.getChildren().slice().forEach(e => { if (!e.dead && e.active && !e.harmless && Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) < R + 6) { hit = true; this.boltFx.explode(4, e.x, e.y - 4); this.hurtEnemy(e, dmg, 0, 0, false, true); } });
+        if (hit) { Snd.sfx('tick'); this.tweens.add({ targets: this.auraG, alpha: { from: 0.5, to: 0.18 }, duration: 300 }); }
+      }
     }
     else if (this.auraR && this.auraR.active) this.auraR.clear();
     if (this.tornado && this.tornado.active) this.tornado.setPosition(p.x, p.y);

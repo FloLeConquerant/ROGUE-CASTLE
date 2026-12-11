@@ -58,7 +58,7 @@ class SettingsScene extends Phaser.Scene {
     const touch = document.body.classList.contains('touch');
     this.help.setText(this.wait ? 'Appuie sur la nouvelle touche (Échap pour annuler). Si elle est déjà prise, les deux touches sont échangées.'
       : touch ? 'Touche un volume pour le changer.'
-        : 'Clique une touche pour la changer · ← → règlent les volumes · Échap pour revenir\nToujours actifs : flèches, Espace (sauter), Entrée (action) · Souris : clic gauche épée, clic droit roulade, molette action');
+        : 'Clique une touche pour la changer · ← → règlent les volumes · Échap pour revenir\nToujours actifs : flèches, Entrée (action) · ↑ ou Z + épée : coup vers le haut sans sauter · Souris : clic gauche épée, clic droit roulade, molette action');
   }
   close() {
     if (this.closed) return; this.closed = true; Snd.sfx('close');

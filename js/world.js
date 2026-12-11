@@ -86,7 +86,7 @@ const UPG = {
   planeur: { n: 'Cape de planeur', d: 'Garde le saut appuyé en tombant pour planer doucement', p: 30, c: 0x8a9aff },
   grimoire: { n: 'Grimoire de feu', d: 'Ton 3e coup lance une boule de feu devant toi', p: 40, c: 0xff8a3a },
   sceau: { n: 'Sceau de givre', d: 'Ta roulade projette 3 éclats de glace qui gèlent (pas les boss)', p: 40, c: 0x9fdcff },
-  aura: { n: 'Aura sacrée', d: 'Une aura dorée blesse les ennemis tout près de toi', p: 40, c: 0xffd76a },
+  aura: { n: 'Aura sacrée', d: 'Un cercle doré brûle doucement les ennemis tout près de toi', p: 40, c: 0xffd76a },
   marteau: { n: 'Marteau du ciel', d: 'Rebondir sur un ennemi crée une onde de choc autour', p: 35, c: 0xdfe4f5 },
   regen: { n: 'Flamme de vie', d: 'Chaque salle nettoyée a 1 chance sur 4 de rendre 1 cœur', p: 40, w: 0.8, c: 0x6ff7a0 },
   chance: { n: 'Trèfle du pendu', d: '+5 % de coups critiques et +25 % de pièces', p: 25, c: 0x6fd76a },
@@ -386,7 +386,7 @@ const Mouse = { attack: 0, roll: 0, act: 0, skip: false }, MouseTap = {};
   window.addEventListener('contextmenu', e => { if (e.target.tagName === 'CANVAS') e.preventDefault(); });
 })();
 // touches réglables (menu Paramètres) : une touche par action, les flèches / Espace / Entrée / Échap restent toujours actives
-const KEY_ACTIONS = [['left', 'Gauche', 81], ['right', 'Droite', 68], ['up', 'Haut / sauter', 90], ['down', 'Bas', 83], ['attack', 'Épée', 88], ['roll', 'Roulade', 67], ['act', 'Action', 69], ['bomb', 'Bombe', 82], ['potion', 'Fiole', 70], ['map', 'Carte', 77], ['pause', 'Pause', 80]];
+const KEY_ACTIONS = [['left', 'Gauche', 81], ['right', 'Droite', 68], ['up', 'Haut (viser, échelles)', 90], ['down', 'Bas', 83], ['jump', 'Sauter', 32], ['attack', 'Épée', 88], ['roll', 'Roulade', 67], ['act', 'Action', 69], ['bomb', 'Bombe', 82], ['potion', 'Fiole', 70], ['map', 'Carte', 77], ['pause', 'Pause', 80]];
 const KeyBind = {
   ver: 0,
   code(a) { const d = Save.data && Save.data.keys; return (d && d[a]) || KEY_ACTIONS.find(x => x[0] === a)[2]; },
@@ -435,7 +435,8 @@ class Ctl {
       potion: B('potion') || bt(6) || T('potion'),
       map: B('map')
     };
-    c.jump = k.up.isDown || B('up') || k.space.isDown || bt(0) || bt(12) || T('jump');
+    // le saut est séparé de « haut » : haut + épée frappe vers le haut sans sauter
+    c.jump = B('jump') || bt(0) || T('jump');
     c.confirm = k.enter.isDown || k.space.isDown || B('attack') || bt(0) || bt(2) || T('attack') || T('jump');
     c.back = k.esc.isDown || bt(1) || bt(9) || T('pause');
     // si le bouton a déjà été relâché, l'image suivante le voit relâché (sinon il resterait bloqué)
