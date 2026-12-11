@@ -86,6 +86,7 @@ class TitleScene extends Phaser.Scene {
       } },
       { label: () => 'Cinématique d\'intro', act: () => { this.cameras.main.fadeOut(400, 0, 0, 0); this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Intro', { next: 'Title' })); } },
       { label: () => 'Cinématique de fin', hide: () => !d.wins, act: () => { this.cameras.main.fadeOut(400, 0, 0, 0); this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('End')); } },
+      { label: () => 'Commandes', hide: () => document.body.classList.contains('touch'), act: () => this.showKeys() },
       { label: () => 'Hauts faits (' + Save.data.ach.length + '/' + ACH.length + ')', act: () => { this.scene.pause(); this.scene.launch('Ach'); } },
       { label: () => 'Son : ' + (Snd.on ? 'oui' : 'non'), act: () => { Snd.setOn(!Snd.on); d.sound = Snd.on; Save.save(); } },
       { label: () => this.confirmReset ? 'Tout effacer ? Confirme' : 'Recommencer à zéro', act: () => {
@@ -94,9 +95,10 @@ class TitleScene extends Phaser.Scene {
       } }
     ], { gap: 13, size: 11 });
     const touch = document.body.classList.contains('touch');
-    this.add.text(240, Math.min(260, 270 - top - 8), touch ? 'Touchez un choix pour commencer' : 'Flèches : bouger · ↑ : sauter · X : épée (↑+X en haut, ↓+X en l’air : rebond) · C : roulade · E : action · V : bombe · B : fiole', { fontFamily: FONT, fontSize: '7px', color: '#8f86b8' }).setOrigin(0.5).setResolution(3);
+    this.add.text(240, Math.min(266, 276 - top - 8), touch ? 'Touchez un choix pour commencer' : 'ZQSD ou flèches : bouger · Z : sauter · Clic gauche : épée · Clic droit : roulade · E : action\nToutes les touches : menu « Commandes »', { fontFamily: FONT, fontSize: '8px', color: '#b9b0e0', stroke: '#0b0a14', strokeThickness: 3, align: 'center', lineSpacing: 2 }).setOrigin(0.5, 1).setResolution(3);
     if (d.souls || d.deaths) this.add.text(8, top + 6, (d.souls || 0) + ' âmes · ' + d.deaths + ' morts' + (d.wins ? ' · ' + d.wins + ' victoire' + (d.wins > 1 ? 's' : '') : ''), { fontFamily: FONT, fontSize: '7px', color: '#8f86b8' }).setResolution(3);
-    this.add.text(472, top + 6, 'v0.16', { fontFamily: FONT, fontSize: '8px', color: '#6a6290' }).setOrigin(1, 0).setResolution(3);
+    this.keysBox = null;
+    this.add.text(472, top + 6, 'v0.17', { fontFamily: FONT, fontSize: '8px', color: '#6a6290' }).setOrigin(1, 0).setResolution(3);
     Snd.play('title');
     cam.fadeIn(500, 0, 0, 0);
   }
@@ -104,7 +106,20 @@ class TitleScene extends Phaser.Scene {
     this.cameras.main.fadeOut(400, 0, 0, 0);
     this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Game'));
   }
-  update(t, dl) { this.ctl.update(); this.menu.update(this.ctl); this.cl.tilePositionX += dl * 0.004; }
+  // tableau des commandes clavier + souris (AZERTY)
+  showKeys() {
+    if (this.keysBox) return;
+    const rows = [['Bouger', 'Q D  ou  ← →'], ['Sauter', 'Z  ou  ↑  ou  Espace'], ['Épée', 'Clic gauche  ou  X / J'], ['Roulade', 'Clic droit  ou  C / Maj'], ['Action', 'E  ou  clic molette  ou  clic sur l\'étiquette'], ['Coup vers le haut', 'Z + épée'], ['Rebond (en l\'air)', 'S + épée'], ['Bombe', 'R'], ['Fiole', 'F'], ['Carte', 'M  ou  clic sur la mini-carte'], ['Pause', 'Échap']];
+    const o = [];
+    o.push(this.add.rectangle(240, 150, 2000, 600, 0x07060f, 0.97).setInteractive());
+    o.push(this.add.text(240, 30, 'Commandes (clavier AZERTY + souris)', { fontFamily: TFONT, fontSize: '14px', fontStyle: '700', color: '#e9e2ff' }).setOrigin(0.5).setResolution(3));
+    rows.forEach(([a, k], i) => { const y = 54 + i * 16; o.push(this.add.text(230, y, a, { fontFamily: FONT, fontSize: '10px', color: '#ffd76a' }).setOrigin(1, 0.5).setResolution(3)); o.push(this.add.text(242, y, k, { fontFamily: FONT, fontSize: '10px', color: '#efeaff' }).setOrigin(0, 0.5).setResolution(3)); });
+    o.push(this.add.text(240, 54 + rows.length * 16 + 10, 'Clique ou appuie sur Entrée pour revenir', { fontFamily: FONT, fontSize: '9px', color: '#6ff7d0' }).setOrigin(0.5).setResolution(3));
+    o.forEach(x => x.setDepth(70)); o[0].on('pointerdown', () => this.hideKeys());
+    this.keysBox = o; this.keysT = Date.now(); Snd.sfx('select');
+  }
+  hideKeys() { if (!this.keysBox || Date.now() - this.keysT < 250) return; this.keysBox.forEach(x => x.destroy()); this.keysBox = null; this.ctl.prime(); }
+  update(t, dl) { this.ctl.update(); if (this.keysBox) { if (['confirm', 'back', 'attack', 'roll', 'act'].some(k => this.ctl.pressed(k))) this.hideKeys(); return; } this.menu.update(this.ctl); this.cl.tilePositionX += dl * 0.004; }
 }
 
 class HubScene extends Phaser.Scene {
@@ -113,7 +128,7 @@ class HubScene extends Phaser.Scene {
   create() {
     document.body.classList.remove('hasBomb', 'hasPot', 'menu');
     this.entering = false; this.sayT = 0; this.tipHold = 0; this.bubbleT = null;
-    this.ctl = new Ctl(this); this.ctl.prime();
+    this.ctl = new Ctl(this, { mouse: true }); this.ctl.prime(); this.curAct = null;
     const cam = this.cameras.main; const top = fitCam(this, 316);
     this.add.image(0, 0, 'hubbg').setOrigin(0);
     this.add.rectangle(240, 293, 480, 46, 0x120e20);
@@ -178,7 +193,7 @@ class HubScene extends Phaser.Scene {
     else if (Math.abs(p.x - this.keeper.x) < 20) { verb = 'Parler'; act = () => this.say(pick(Math.random, LINES.keeper)); }
     if (act && this.ctl.pressed('act')) act();
     this.updatePlayer(dt);
-    this.setAction(this.entering ? null : verb);
+    this.curAct = this.entering ? null : act; this.setAction(this.entering ? null : verb);
     if (p.x < 8) p.x = 8;
     if (p.x > 468) p.x = 468;
     this.sayT -= dt;
@@ -239,7 +254,7 @@ class UIScene extends Phaser.Scene {
     bg.on('pointerdown', () => this.toggleBigMap());
     this.big = [bg, g, t, l, c];
   }
-  create() { this.godT = null;
+  create() { this.godT = null; this.input.on('gameobjectdown', () => { Mouse.skip = true; });
     const W = uiCam(this); this.W = W;
     this.add.image(0, 0, 'vignette').setOrigin(0).setDisplaySize(W, 540).setAlpha(0.9);
     this.hearts = [];
@@ -327,7 +342,7 @@ class UIScene extends Phaser.Scene {
     if (ik !== this.itemKey) {
       this.itemKey = ik; (this.itemObjs || []).forEach(o => o.destroy()); this.itemObjs = [];
       let x = 26; const touch = document.body.classList.contains('touch');
-      [['potion', run.potions, 'B'], ['bomb', run.bombs, 'V']].forEach(([key, n, k]) => { if (!n) return; this.itemObjs.push(this.add.image(x, 172, key).setScale(key === 'bomb' ? 2.6 : 2.2)); this.itemObjs.push(this.add.text(x + 14, 172, 'x' + n + (touch ? '' : ' (' + k + ')'), { fontFamily: FONT, fontSize: '14px', color: '#efeaff', stroke: '#0b0a14', strokeThickness: 3 }).setOrigin(0, 0.5)); x += touch ? 64 : 96; });
+      [['potion', run.potions, 'F'], ['bomb', run.bombs, 'R']].forEach(([key, n, k]) => { if (!n) return; this.itemObjs.push(this.add.image(x, 172, key).setScale(key === 'bomb' ? 2.6 : 2.2)); this.itemObjs.push(this.add.text(x + 14, 172, 'x' + n + (touch ? '' : ' (' + k + ')'), { fontFamily: FONT, fontSize: '14px', color: '#efeaff', stroke: '#0b0a14', strokeThickness: 3 }).setOrigin(0, 0.5)); x += touch ? 64 : 96; });
     }
     const uk = run.ups.join(',');
     if (uk !== this.upKey) {

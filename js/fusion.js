@@ -54,8 +54,8 @@ Object.keys(FUSIONS).forEach(id => { const f = FUSIONS[id]; UPG[id] = { n: f.n, 
 
 // consommables vendus par le marchand (une touche à part pour s'en servir)
 const CONS = {
-  potion: { n: 'Fiole de sang', d: 'Se garde dans ta besace (2 au maximum). Bois-la quand tu veux avec B ou le bouton Fiole : +1 cœur', c: 0xff5a6e, icon: 'potion', max: 2, add: 1, key: 'potions' },
-  bombe: { n: 'Deux bombes', d: 'Lance-les avec V ou le bouton Bombe. Elles explosent et cassent les murs fissurés (6 au maximum)', c: 0xffa040, icon: 'bomb', max: 6, add: 2, key: 'bombs' }
+  potion: { n: 'Fiole de sang', d: 'Se garde dans ta besace (2 au maximum). Bois-la quand tu veux avec F ou le bouton Fiole : +1 cœur', c: 0xff5a6e, icon: 'potion', max: 2, add: 1, key: 'potions' },
+  bombe: { n: 'Deux bombes', d: 'Lance-les avec R ou le bouton Bombe. Elles explosent et cassent les murs fissurés (6 au maximum)', c: 0xffa040, icon: 'bomb', max: 6, add: 2, key: 'bombs' }
 };
 // tous les effets actifs : les fusions apportent aussi les effets de leurs ingrédients
 function effUps(run) {
@@ -267,7 +267,7 @@ class FusionScene extends Phaser.Scene {
     try { this.build(); } catch (err) { console.error('Fusion :', err); this.close(true); }
   }
   build() {
-    this.ctl = new Ctl(this); this.ctl.prime(); this.game.events.emit('hush'); this.game.events.emit('uncard');
+    this.ctl = new Ctl(this, { mouse: true }); this.ctl.prime(); this.game.events.emit('hush'); this.game.events.emit('uncard');
     ['Game', 'UI'].forEach(k => { const sc = this.scene.get(k); if (sc) sc.sys.setVisible(false); });
     centerWide(this); this.add.rectangle(480, 270, 3000, 540, 0x0b0816, 1);
     this.add.text(480, 34, 'Le Mage Fusionneur', { fontFamily: TFONT, fontSize: '28px', fontStyle: '700', color: '#e0c8ff' }).setOrigin(0.5).setShadow(0, 0, '#b05cff', 10, true, true);
@@ -314,7 +314,7 @@ class FusionScene extends Phaser.Scene {
     const xb = this.add.text(880, 34, '✕', { fontFamily: FONT, fontSize: '30px', color: '#efeaff', backgroundColor: '#2a1f44', padding: { x: 12, y: 2 } }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     xb.on('pointerdown', () => this.close());
     this.msg = this.add.text(480, 522, '', { fontFamily: FONT, fontSize: '13px', color: '#ffd76a' }).setOrigin(0.5);
-    this.msg.setText(this.nOk ? (IS_TOUCH ? 'Touche une recette pour la choisir, puis le bouton Fusionner.' : 'Flèches pour choisir, Entrée pour choisir puis Entrée encore pour confirmer, Échap pour partir.') : (IS_TOUCH ? 'Touche Retour pour partir.' : 'Échap ou Entrée pour partir.'));
+    this.msg.setText(this.nOk ? (IS_TOUCH ? 'Touche une recette pour la choisir, puis le bouton Fusionner.' : 'Clique une recette puis « Fusionner » (ou flèches et 2 fois Entrée). Échap ou clic droit pour partir.') : (IS_TOUCH ? 'Touche Retour pour partir.' : 'Échap ou Entrée pour partir.'));
     // rien n'est choisi à l'ouverture : aucune fusion ne peut partir par accident
     this.sel = this.rows.length; this.armed = false; this.refresh();
   }

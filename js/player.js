@@ -30,10 +30,14 @@ const PlayerMixin = {
     this.dust = this.add.particles(0, 0, 'px', { speed: { min: 10, max: 40 }, angle: { min: 200, max: 340 }, lifespan: 350, scale: { start: 0.8, end: 0 }, tint: 0x8178b0, emitting: false, gravityY: 60 }).setDepth(22);
   },
   setAction(verb, soft) {
-    if (!this.actT) this.actT = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '9px', color: '#ffe2a8', backgroundColor: '#0b0a14cc', padding: { x: 3, y: 2 } }).setOrigin(0.5, 1).setResolution(4).setDepth(45);
+    if (!this.actT) {
+      this.actT = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '9px', color: '#ffe2a8', backgroundColor: '#0b0a14cc', padding: { x: 3, y: 2 } }).setOrigin(0.5, 1).setResolution(4).setDepth(45).setInteractive({ useHandCursor: true });
+      // à la souris : cliquer sur l'étiquette fait l'action (acheter, ouvrir, parler…)
+      this.actT.on('pointerdown', () => { const a = this.curAct; if (a && this.actT.visible) a(); });
+    }
     const touch = document.body.classList.contains('touch');
     this.actT.setVisible(!!verb && !touch && !soft);
-    if (verb && this.player) this.actT.setText((touch ? '' : 'E : ') + verb).setPosition(this.player.x, this.player.y - 16);
+    if (verb && this.player) this.actT.setText((touch ? '' : 'E / clic : ') + verb).setPosition(this.player.x, this.player.y - 16);
     const key = verb + (soft ? '~' : '');
     if (this.actVerb !== key) {
       this.actVerb = key;

@@ -370,36 +370,52 @@ function buildRoom(fl, room) {
 const Touch = { left: 0, right: 0, up: 0, down: 0, jump: 0, attack: 0, roll: 0, pause: 0, act: 0, bomb: 0, potion: 0 };
 // un appui très court sur un bouton tactile (relâché avant l'image suivante) compte quand même
 const TouchTap = {};
+// souris (ordinateur) : clic gauche = épée, clic droit = roulade, clic molette = action
+const Mouse = { attack: 0, roll: 0, act: 0, skip: false }, MouseTap = {};
+(function () {
+  const map = { 0: 'attack', 2: 'roll', 1: 'act' };
+  window.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.target.tagName !== 'CANVAS') { Mouse.skip = false; return; }
+    const k = map[e.button]; if (k && !Mouse.skip) { Mouse[k] = 1; MouseTap[k] = 1; } Mouse.skip = false;
+    if (e.button === 1) e.preventDefault();
+  });
+  window.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') return; const k = map[e.button]; if (k) Mouse[k] = 0; });
+  window.addEventListener('blur', () => { Mouse.attack = Mouse.roll = Mouse.act = 0; });
+  window.addEventListener('contextmenu', e => { if (e.target.tagName === 'CANVAS') e.preventDefault(); });
+})();
 class Ctl {
-  constructor(scene) {
-    this.s = scene; this.prev = {}; this.cur = {};
+  constructor(scene, opt) {
+    this.s = scene; this.prev = {}; this.cur = {}; this.mouse = !!(opt && opt.mouse);
+    // un clic sur un objet cliquable (bouton, mini-carte…) ne compte pas comme un coup d'épée
+    if (this.mouse) scene.input.on('gameobjectdown', () => { Mouse.skip = true; });
     const K = Phaser.Input.Keyboard.KeyCodes;
-    this.k = scene.input.keyboard.addKeys({ left: K.LEFT, right: K.RIGHT, up: K.UP, down: K.DOWN, x: K.X, j: K.J, c: K.C, k: K.K, space: K.SPACE, esc: K.ESC, p: K.P, enter: K.ENTER, shift: K.SHIFT, e: K.E, v: K.V, b: K.B }, false);
+    this.k = scene.input.keyboard.addKeys({ left: K.LEFT, right: K.RIGHT, up: K.UP, down: K.DOWN, x: K.X, j: K.J, c: K.C, k: K.K, space: K.SPACE, esc: K.ESC, p: K.P, enter: K.ENTER, shift: K.SHIFT, e: K.E, v: K.V, b: K.B, z: K.Z, q: K.Q, s: K.S, d: K.D, r: K.R, f: K.F }, false);
   }
   update() {
     const k = this.k, gp = this.s.input.gamepad, pad = gp && gp.total ? gp.pad1 : null;
     const bt = i => !!(pad && pad.buttons[i] && pad.buttons[i].pressed);
     const ax = pad ? pad.leftStick.x : 0, ay = pad ? pad.leftStick.y : 0;
-    const T = n => !!Touch[n] || !!TouchTap[n];
+    const T = n => !!Touch[n] || !!TouchTap[n], M = n => this.mouse && (!!Mouse[n] || !!MouseTap[n]);
     this.prev = this.cur;
     const c = {
-      left: k.left.isDown || ax < -0.4 || bt(14) || T('left'),
-      right: k.right.isDown || ax > 0.4 || bt(15) || T('right'),
-      up: k.up.isDown || ay < -0.6 || bt(12) || T('up'),
-      down: k.down.isDown || ay > 0.5 || bt(13) || T('down'),
-      attack: k.x.isDown || k.j.isDown || bt(2) || T('attack'),
-      act: k.e.isDown || k.enter.isDown || bt(3) || T('act'),
-      roll: k.c.isDown || k.k.isDown || k.shift.isDown || bt(1) || bt(5) || bt(7) || T('roll'),
+      left: k.left.isDown || k.q.isDown || ax < -0.4 || bt(14) || T('left'),
+      right: k.right.isDown || k.d.isDown || ax > 0.4 || bt(15) || T('right'),
+      up: k.up.isDown || k.z.isDown || ay < -0.6 || bt(12) || T('up'),
+      down: k.down.isDown || k.s.isDown || ay > 0.5 || bt(13) || T('down'),
+      attack: k.x.isDown || k.j.isDown || bt(2) || T('attack') || M('attack'),
+      act: k.e.isDown || k.enter.isDown || bt(3) || T('act') || M('act'),
+      roll: k.c.isDown || k.k.isDown || k.shift.isDown || bt(1) || bt(5) || bt(7) || T('roll') || M('roll'),
       pause: k.esc.isDown || k.p.isDown || bt(9) || T('pause'),
-      bomb: k.v.isDown || bt(4) || T('bomb'),
-      potion: k.b.isDown || bt(6) || T('potion')
+      bomb: k.v.isDown || k.r.isDown || bt(4) || T('bomb'),
+      potion: k.b.isDown || k.f.isDown || bt(6) || T('potion')
     };
-    c.jump = k.up.isDown || k.space.isDown || bt(0) || bt(12) || T('jump');
+    c.jump = k.up.isDown || k.z.isDown || k.space.isDown || bt(0) || bt(12) || T('jump');
     c.confirm = k.enter.isDown || k.space.isDown || k.x.isDown || k.j.isDown || bt(0) || bt(2) || T('attack') || T('jump');
     c.back = k.esc.isDown || bt(1) || bt(9) || T('pause');
     // si le bouton a déjà été relâché, l'image suivante le voit relâché (sinon il resterait bloqué)
     for (const n in TouchTap) { if (TouchTap[n] && !Touch[n] && this.prev[n] === false) TouchTap[n] = 0; }
     for (const n in TouchTap) if (TouchTap[n] && !Touch[n] && c[n]) TouchTap[n] = 0;
+    if (this.mouse) { for (const n in MouseTap) { if (MouseTap[n] && !Mouse[n] && this.prev[n] === false) MouseTap[n] = 0; } for (const n in MouseTap) if (MouseTap[n] && !Mouse[n] && c[n]) MouseTap[n] = 0; }
     this.cur = c;
   }
   prime() { this.update(); this.update(); }

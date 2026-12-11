@@ -11,7 +11,7 @@ class GameScene extends Phaser.Scene {
     // (sinon le marchand, l'escalier ou les PNJ restaient « actifs » à leur ancienne place)
     document.body.classList.remove('ladder');
     Object.assign(this, { doorX: null, gate: null, ladShown: false, shop: null, merchantX: null, stairs: null, potionPick: null, npcs: null, minions: null, cardOn: false, barsImgs: [], stopping: false, ladders: [], movers: [], orbs: null, gold: false, boss: null, locked: false, combo: 0, comboT: 0, mage: null, sign: null, jumpBoomT: 0 });
-    this.ctl = new Ctl(this); this.ctl.prime();
+    this.ctl = new Ctl(this, { mouse: true }); this.ctl.prime(); this.curAct = null;
     const run = this.run = Save.data.run;
     this.fl = genFloor(run.seed, run.floor);
     this.room = this.fl.rooms[run.room];
@@ -1189,7 +1189,7 @@ class GameScene extends Phaser.Scene {
       this.rs.consBought = 1; this.shop.filter(o => CONS[o.id]).forEach(o => { this.tweens.add({ targets: [o.s, o.pt], alpha: 0, duration: 250, onComplete: () => { o.s.destroy(); o.pt.destroy(); } }); }); this.shop = this.shop.filter(o => !CONS[o.id]);
       const fly = this.add.image(it.s.x, it.s.y, cons.icon).setDepth(30).setScale(1.4); this.tweens.add({ targets: fly, x: this.player.x, y: this.player.y, alpha: 0, duration: 300, onComplete: () => fly.destroy() });
       this.game.events.emit('uncard'); this.cardOn = false;
-      if (!Save.data.consHelp) { Save.data.consHelp = 1; this.time.delayedCall(500, () => this.game.events.emit('say', { name: 'Le Marchand', text: document.body.classList.contains('touch') ? 'Un bouton est apparu au-dessus de tes boutons. Touche-le pour t\'en servir.' : (it.id === 'potion' ? 'Appuie sur B pour boire la fiole.' : 'Appuie sur V pour lancer une bombe.'), dur: 3200 })); }
+      if (!Save.data.consHelp) { Save.data.consHelp = 1; this.time.delayedCall(500, () => this.game.events.emit('say', { name: 'Le Marchand', text: document.body.classList.contains('touch') ? 'Un bouton est apparu au-dessus de tes boutons. Touche-le pour t\'en servir.' : (it.id === 'potion' ? 'Appuie sur F pour boire la fiole.' : 'Appuie sur R pour lancer une bombe.'), dur: 3200 })); }
       else this.game.events.emit('say', { name: 'Le Marchand', text: pick(Math.random, LINES.buy), dur: 2000 });
       Save.save(); return;
     }
@@ -1254,7 +1254,7 @@ class GameScene extends Phaser.Scene {
       const pt = this.potionPick; this.rs.pt = 1; pt.g.destroy(); pt.destroy(); this.potionPick = null;
       const run = this.run;
       if (pt.potion) {
-        if ((run.potions || 0) < 2) { run.potions = (run.potions || 0) + 1; this.syncItems(); Snd.sfx('buy'); this.game.events.emit('banner', 'Fiole de sang', document.body.classList.contains('touch') ? 'Touche le bouton Fiole pour la boire' : 'Appuie sur B pour la boire'); }
+        if ((run.potions || 0) < 2) { run.potions = (run.potions || 0) + 1; this.syncItems(); Snd.sfx('buy'); this.game.events.emit('banner', 'Fiole de sang', document.body.classList.contains('touch') ? 'Touche le bouton Fiole pour la boire' : 'Appuie sur F pour la boire'); }
         else this.heal(1);
         Save.save(); return;
       } run.maxHearts++; run.hearts = Math.min(run.maxHearts, run.hearts + 1); this.ps.hearts = run.hearts;
@@ -1354,7 +1354,7 @@ class GameScene extends Phaser.Scene {
       soft = true; verb = this.run.lasso ? 'Épée' : 'Lasso';
       act = () => { this.run.lasso = !this.run.lasso; this.refreshStats(); Snd.sfx('select'); this.fx.explode(6, p.x, p.y); Save.save(); };
     }
-    this.setAction(verb, soft);
+    this.setAction(verb, soft); this.curAct = soft ? null : act;
     if (act && this.ctl.pressed('act')) act();
   }
   updateWorld(dt) {
