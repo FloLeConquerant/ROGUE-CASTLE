@@ -227,95 +227,236 @@ function makeEndArt(scene) {
     P.outline(); tex('ce_crown', 14, 8, (c) => P.draw(c)); }
 }
 
+// décors supplémentaires de la fin épique
+function makeEndArt2(scene) {
+  if (scene.textures.exists('ce_wings')) return;
+  const tex = (key, w, h, fn) => { const t = scene.textures.createCanvas(key, w, h), c = t.getContext(); c.imageSmoothingEnabled = false; fn(c, w, h); t.refresh(); };
+  // ailes de démon (silhouette), bord rouge
+  tex('ce_wings', 240, 120, (c, w, h) => {
+    const wing = (dir) => {
+      c.beginPath(); const cx = w / 2;
+      c.moveTo(cx, 70);
+      c.lineTo(cx + dir * 30, 20); c.lineTo(cx + dir * 70, 4); c.lineTo(cx + dir * 115, 10);
+      c.lineTo(cx + dir * 100, 40); c.lineTo(cx + dir * 112, 62); c.lineTo(cx + dir * 86, 60); c.lineTo(cx + dir * 92, 86);
+      c.lineTo(cx + dir * 64, 78); c.lineTo(cx + dir * 62, 104); c.lineTo(cx + dir * 36, 88); c.lineTo(cx + dir * 14, 100); c.closePath();
+    };
+    [-1, 1].forEach(dir => { wing(dir); c.fillStyle = '#05030a'; c.fill(); c.strokeStyle = '#8a1a2a'; c.lineWidth = 2; c.stroke();
+      c.strokeStyle = 'rgba(255,80,60,0.35)'; c.lineWidth = 1; [[30, 20], [70, 4], [115, 10]].forEach(([dx, dy]) => { c.beginPath(); c.moveTo(w / 2, 70); c.lineTo(w / 2 + dir * dx, dy); c.stroke(); }); });
+  });
+  // casque du Roi Noir tombé
+  { const P = new Pix(20, 14), b = '#1a1426', m = '#2e2444', l = '#4a3d6a';
+    P.e(10, 8, 8, 6, m); P.e(9, 7, 5, 3, l); P.r(4, 8, 12, 2, b); P.p(7, 9, '#ff3b3b'); P.p(13, 9, '#ff3b3b');
+    for (let i = 0; i < 5; i++) P.t(4 + i * 3, 4, 6 + i * 3, 4, 5 + i * 3, 0, b);
+    P.outline(); tex('ce_helm', 20, 14, (c) => P.draw(c)); }
+  // épée brisée
+  { const P = new Pix(26, 6); P.l(0, 3, 14, 3, '#9aa2c4'); P.l(1, 2, 13, 2, '#dfe4f5'); P.r(15, 1, 2, 5, '#5a2a6a'); P.r(17, 2, 4, 3, '#2e2444'); P.l(22, 4, 25, 2, '#9aa2c4');
+    P.outline(); tex('ce_sword', 26, 6, (c) => P.draw(c)); }
+  // torchère murale
+  { const P = new Pix(10, 16); P.r(3, 6, 4, 10, '#2e2444'); P.r(1, 4, 8, 3, '#4a3d6a'); P.r(2, 3, 6, 1, '#6a5a8a'); P.outline(); tex('ce_sconce', 10, 16, (c) => P.draw(c)); }
+  // rayon de lumière (dégradé vertical)
+  tex('ce_beam', 32, 200, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,230,160,0)'); g.addColorStop(0.3, 'rgba(255,230,160,0.55)'); g.addColorStop(1, 'rgba(255,230,160,0.05)');
+    c.fillStyle = g; c.beginPath(); c.moveTo(10, 0); c.lineTo(22, 0); c.lineTo(32, h); c.lineTo(0, h); c.fill(); });
+  // volute de fumée
+  tex('ce_smoke', 16, 16, (c) => { const g = c.createRadialGradient(8, 8, 1, 8, 8, 8); g.addColorStop(0, 'rgba(120,110,150,0.6)'); g.addColorStop(1, 'rgba(120,110,150,0)'); c.fillStyle = g; c.fillRect(0, 0, 16, 16); });
+}
+
+// musique de fin composée pour la scène (Web Audio, calée sur le déroulé)
+function endScore() {
+  if (!Snd.ctx) return null;
+  Snd.stop();
+  const c = Snd.ctx, bus = c.createGain(); bus.gain.value = 0.9; bus.connect(Snd.music);
+  const t0 = c.currentTime + 0.1, F = m => Snd.mtof(m);
+  const pad = (notes, t, dur, vol = 0.035, type = 'triangle') => notes.forEach(n => { Snd.voice(type, F(n), t0 + t, dur, vol, Math.min(2, dur * 0.4), bus); Snd.voice('sine', F(n) * 1.003, t0 + t, dur, vol * 0.7, Math.min(2, dur * 0.4), bus); });
+  const bell = (n, t, dur = 3, vol = 0.05) => Snd.bell(F(n), t0 + t, dur, vol, bus);
+  // 1. le roi tombé : bourdon et cloches graves
+  pad([38, 45], 0, 4.2, 0.05, 'sine'); bell(62, 0.6, 4, 0.04); bell(57, 2.2, 4, 0.035);
+  // 2. la marche dans la salle : Ré mineur, Si bémol, Do, La
+  [[50, 53, 57], [46, 50, 53], [48, 52, 55], [45, 49, 52]].forEach((ch, i) => { pad(ch, 4 + i * 1.65, 2.2, 0.03); pad([ch[0] - 12], 4 + i * 1.65, 2.2, 0.04, 'sine'); });
+  for (let i = 0; i < 12; i++) Snd.tom(t0 + 4 + i * 0.55, 90 + (i % 2) * 20, bus);
+  [69, 67, 65, 64, 62, 64, 65, 69].forEach((n, i) => bell(n, 4.2 + i * 0.82, 2.2, 0.03));
+  // 3. la couronne : accord lumineux
+  pad([62, 66, 69, 74], 10.6, 3.2, 0.03, 'sine'); bell(74, 10.8, 4, 0.05); bell(81, 11.4, 4, 0.03);
+  // 4. il s'assoit : impact et éruption
+  for (let i = 0; i < 6; i++) Snd.tom(t0 + 13.4 + i * 0.25, 70 + i * 10, bus);
+  Snd.kick(t0 + 15, bus); Snd.kick(t0 + 15.02, bus);
+  const prog = [[38, 50, 53, 57, 62], [34, 46, 50, 53, 58], [36, 48, 52, 55, 60], [33, 45, 49, 52, 57]];
+  for (let r = 0; r < 2; r++) prog.forEach((ch, i) => { const t = 15 + (r * 4 + i) * 1.25; pad(ch, t, 1.4, 0.03, 'sawtooth'); pad(ch.slice(1), t, 1.4, 0.025); Snd.kick(t0 + t, bus); Snd.kick(t0 + t + 0.62, bus); Snd.tom(t0 + t + 0.31, 110, bus); });
+  [74, 72, 70, 69, 74, 77, 76, 81].forEach((n, i) => { Snd.voice('square', F(n), t0 + 15 + i * 1.25, 1.1, 0.018, 0.05, bus); bell(n, 15 + i * 1.25, 1.6, 0.03); });
+  // 5. accord final majeur, qui s'éteint
+  pad([38, 50, 54, 57, 62, 66], 25, 7, 0.035); bell(62, 25.1, 6, 0.05); bell(74, 25.6, 6, 0.03);
+  bell(50, 30.5, 5, 0.05);
+  return bus;
+}
+
 class EndScene extends Phaser.Scene {
   constructor() { super('End'); }
   create() {
-    makeIntroArt(this); makeEndArt(this);
+    makeIntroArt(this); makeEndArt(this); makeEndArt2(this);
     this.ctl = new Ctl(this); this.ctl.prime(); this.game.events.emit('hush'); document.body.classList.add('nopause', 'cine');
     ['hasBomb', 'hasPot', 'menu', 'ladder'].forEach(c => document.body.classList.remove(c));
     const cam = this.cameras.main, z = Math.max(2, LW(this) / 480) * RES;
-    this.z = z; cam.setZoom(z); cam.setBackgroundColor('#000000'); cam.centerOn(240, 135);
-    this.world = [];
-    const W = o => { this.world.push(o); return o; };
+    this.z = z; cam.setBackgroundColor('#000000');
+    this.world = []; const W = o => { this.world.push(o); return o; };
+    // salle
     W(this.add.image(240, 135, 'ce_hall'));
-    this.halo = W(this.add.image(240, 150, 'glow').setTint(0xff3b3b).setAlpha(0.15).setScale(3).setBlendMode('ADD'));
+    this.winGlow = [160, 240, 320].map(x => W(this.add.rectangle(x, 82, 30, 84, 0xffffff, 0).setBlendMode('ADD')));
+    this.winRed = [160, 240, 320].map(x => W(this.add.rectangle(x, 82, 30, 84, 0xff2a1a, 0).setBlendMode('ADD')));
+    this.wings = W(this.add.image(240, 168, 'ce_wings').setAlpha(0).setScale(0.6));
+    this.halo = W(this.add.image(240, 150, 'glow').setTint(0xff3b3b).setAlpha(0.08).setScale(3).setBlendMode('ADD'));
     this.throne = W(this.add.image(240, 196, 'ce_throne').setOrigin(0.5, 1));
-    this.knight = W(this.add.image(240, 290, 'ci_knight0').setOrigin(0.5, 1).setScale(1.6));
-    this.kShadow = W(this.add.image(240, 290, 'shadow').setAlpha(0.6).setScale(1.2, 0.8));
+    // torchères sur les piliers + braseros le long du tapis
+    this.lights = [];
+    const sconce = (x, y, k) => { W(this.add.image(x, y, 'ce_sconce').setScale(1.2)); this.lights.push({ x, y: y - 8, k, s: 1.4 }); };
+    sconce(30, 150, 0.15); sconce(450, 150, 0.15); sconce(90, 130, 0.5); sconce(390, 130, 0.5);
+    const pers = y => lerp(0.95, 1.7, (y - 198) / 94), edge = (y, side) => 240 + side * lerp(14, 70, (y - 190) / 80);
+    [[262, 0.25], [236, 0.5], [214, 0.75]].forEach(([y, k]) => [-1, 1].forEach(sd => { const sc = pers(y), x = edge(y, sd) + sd * 12 * sc; W(this.add.image(x, y, 'brazier').setOrigin(0.5, 1).setScale(sc * 0.9)); this.lights.push({ x, y: y - 14 * sc, k, s: sc * 1.4 }); }));
+    // la dépouille du Roi Noir au pied du trône
+    this.helm = W(this.add.image(222, 220, 'ce_helm').setAngle(-18));
+    this.sword = W(this.add.image(264, 223, 'ce_sword').setAngle(8));
+    this.crownG = W(this.add.image(246, 216, 'glow').setTint(0xffd76a).setAlpha(0.35).setScale(0.6).setBlendMode('ADD').setDepth(7));
+    this.crown = W(this.add.image(246, 218, 'ce_crown').setAngle(24).setDepth(7));
+    this.smoke = W(this.add.particles(0, 0, 'ce_smoke', { x: { min: 214, max: 270 }, y: { min: 214, max: 226 }, lifespan: 2600, speedY: { min: -14, max: -6 }, speedX: { min: -4, max: 4 }, scale: { start: 0.6, end: 2.2 }, alpha: { start: 0.5, end: 0 }, frequency: 120 }));
+    // chevalier
+    this.knight = W(this.add.image(240, 300, 'ci_knight0').setOrigin(0.5, 1).setScale(1.7));
+    this.kShadow = W(this.add.image(240, 300, 'shadow').setAlpha(0.6).setScale(1.3, 0.8));
     this.seat = W(this.add.image(240, 186, 'ce_kseat').setOrigin(0.5, 1).setAlpha(0));
-    this.crown = W(this.add.image(240, 140, 'ce_crown').setAlpha(0));
-    this.eyes = W(this.add.image(240, 168, 'glow').setTint(0xff2a2a).setAlpha(0).setScale(0.5).setBlendMode('ADD'));
+    this.headCrown = W(this.add.image(240, 158, 'ce_crown').setAlpha(0).setDepth(8));
+    this.beam = W(this.add.image(240, 0, 'ce_beam').setOrigin(0.5, 0).setAlpha(0).setBlendMode('ADD').setDepth(7));
     // braises qui montent tout le long
-    this.embers = W(this.add.particles(0, 0, 'px', { emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(0, 250, 480, 30) }, lifespan: 4000, speedY: { min: -40, max: -15 }, speedX: { min: -8, max: 8 }, scale: { start: 1.2, end: 0 }, alpha: { start: 0.9, end: 0 }, tint: [0xff9a3a, 0xff4a3a, 0xffd76a], blendMode: 'ADD', frequency: 90 }));
-    this.flames = [];
-    // sous-titres sur une caméra sans zoom
+    this.embers = W(this.add.particles(0, 0, 'px', { emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(0, 240, 480, 40) }, lifespan: 4200, speedY: { min: -45, max: -12 }, speedX: { min: -10, max: 10 }, scale: { start: 1.3, end: 0 }, alpha: { start: 0.9, end: 0 }, tint: [0xff9a3a, 0xff4a3a, 0xffd76a], blendMode: 'ADD', frequency: 140 }).setDepth(7));
+    this.sparks = W(this.add.particles(0, 0, 'px', { speed: { min: 60, max: 260 }, angle: { min: 200, max: 340 }, gravityY: 160, lifespan: 1200, scale: { start: 1.6, end: 0 }, tint: [0xffd76a, 0xff6a2a, 0xffffff], blendMode: 'ADD', emitting: false }).setDepth(21));
+    this.dark = W(this.add.rectangle(240, 135, 1400, 800, 0x000000, 0.55).setDepth(4));
+    this.eyes = [-2, 2].map(dx => W(this.add.image(240 + dx, 166, 'glow').setTint(0xff2a2a).setAlpha(0).setScale(0.18).setBlendMode('ADD').setDepth(8)));
+    this.blackout = W(this.add.rectangle(240, 135, 1400, 800, 0x000000, 0).setDepth(50));
+    this.eyesTop = [-2, 2].map(dx => W(this.add.image(240 + dx, 166, 'glow').setTint(0xff2a2a).setAlpha(0).setScale(0.22).setBlendMode('ADD').setDepth(51)));
+    // textes (caméra sans zoom)
     this.sub = this.add.text(0, 0, '', { fontFamily: TFONT, fontSize: '22px', fontStyle: '600', color: '#ffe2c8', align: 'center', stroke: '#07051a', strokeThickness: 5, wordWrap: { width: Math.min(820, LW(this) - 80) } }).setOrigin(0.5).setAlpha(0);
     this.sub.setShadow(0, 0, '#ff6a2a', 10, true, false);
-    this.fin = this.add.text(0, 0, 'Fin', { fontFamily: TFONT, fontSize: '54px', fontStyle: '700', color: '#ffd76a' }).setOrigin(0.5).setAlpha(0).setShadow(0, 0, '#ff6a2a', 16, true, true);
+    this.title = this.add.text(0, 0, 'Le nouveau Roi Noir', { fontFamily: TFONT, fontSize: '52px', fontStyle: '700', color: '#ffd76a', stroke: '#2a0808', strokeThickness: 8 }).setOrigin(0.5).setAlpha(0).setShadow(0, 0, '#ff3b1a', 24, true, true);
+    this.fin = this.add.text(0, 0, 'Fin', { fontFamily: TFONT, fontSize: '60px', fontStyle: '700', color: '#ffd76a' }).setOrigin(0.5).setAlpha(0).setShadow(0, 0, '#ff6a2a', 18, true, true);
+    this.thanks = this.add.text(0, 0, 'Merci d\'avoir joué à Roque Castel', { fontFamily: TFONT, fontSize: '22px', color: '#efe2ff', stroke: '#07051a', strokeThickness: 4 }).setOrigin(0.5).setAlpha(0);
     this.skip = this.add.text(0, 0, IS_TOUCH ? 'Touchez pour passer' : 'Appuie pour passer', { fontFamily: FONT, fontSize: '15px', color: '#8f86b8' }).setOrigin(1, 1).setAlpha(0);
+    this.bars = [this.add.rectangle(0, 0, 4000, 60, 0x000000).setOrigin(0, 0), this.add.rectangle(0, 540, 4000, 60, 0x000000).setOrigin(0, 1)];
+    const ui = [this.sub, this.title, this.fin, this.thanks, this.skip, ...this.bars];
     this.uiCam = this.cameras.add(0, 0, this.scale.width, this.scale.height).setOrigin(0, 0).setZoom(RES);
-    this.uiCam.ignore(this.world); cam.ignore([this.sub, this.fin, this.skip]);
-    const say = (t, txt, hold = 3000) => this.time.delayedCall(t, () => { this.sub.setText(txt); this.tweens.add({ targets: this.sub, alpha: { from: 0, to: 1 }, duration: 600, hold, yoyo: true }); });
-    say(800, 'Le Roi Noir n\'est plus. Le trône à pointes attend, vide.');
-    say(5600, 'Le petit chevalier s\'avance… et s\'assoit.');
-    say(10800, 'Les flammes du château l\'acceptent comme leur nouveau maître.');
-    say(15400, 'Et la légende continue : quelqu\'un d\'autre viendra bien, un jour…', 3400);
-    // marche vers le trône
-    this.kt = 0; this.stepT = 0;
-    this.tweens.add({ targets: this, kt: 1, duration: 5200, delay: 700, ease: 'Sine.InOut', onComplete: () => this.sit() });
-    this.time.delayedCall(1500, () => this.tweens.add({ targets: this.skip, alpha: 0.8, duration: 500 }));
+    this.uiCam.ignore(this.world); cam.ignore(ui);
+    this.T = (ms, fn) => this.time.delayedCall(ms, () => { if (!this.done) fn(); });
+    this.say = (ms, txt, hold = 2600) => this.T(ms, () => { this.sub.setText(txt); this.tweens.add({ targets: this.sub, alpha: { from: 0, to: 1 }, duration: 500, hold, yoyo: true }); });
+    // caméra : cible (x, y, zoom) suivie en douceur
+    const cs = this.cs = { x: 240, y: 226, z: 2.6 }; cam.setZoom(z * cs.z); cam.centerOn(cs.x, cs.y);
+    this.shot = (x, y, zm, ms, ease = 'Sine.InOut') => { this.tweens.killTweensOf(cs); if (!ms) { cs.x = x; cs.y = y; cs.z = zm; return; } this.tweens.add({ targets: cs, x, y, z: zm, duration: ms, ease }); };
+    this.kt = 0; this.stepT = 0; this.walking = false; this.done = false; this.t0 = Date.now();
+    this.bus = endScore();
     this.input.on('pointerdown', () => Date.now() - this.t0 > 800 && this.finish());
-    this.t0 = Date.now(); this.done = false;
-    cam.fadeIn(1200, 0, 0, 0); this.uiCam.fadeIn(1200, 0, 0, 0);
-    Snd.play('title');
+    cam.fadeIn(1800, 0, 0, 0);
+    this.script();
+  }
+  script() {
+    // PLAN 1 — gros plan sur la couronne tombée
+    Snd.sfx('heartbeat'); this.T(800, () => Snd.sfx('heartbeat'));
+    this.shot(246, 216, 3.0, 3600);
+    this.say(700, 'Le Roi Noir s\'effondre. Sa couronne roule sur les dalles froides…', 2200);
+    this.T(1500, () => this.tweens.add({ targets: this.skip, alpha: 0.7, duration: 500 }));
+    // PLAN 2 — un éclair déchire la nuit : plan large, le chevalier entre
+    this.T(3900, () => { this.lightning(); this.shot(240, 160, 1.0, 0); this.walking = true; this.tweens.add({ targets: this, kt: 0.5, duration: 6400, ease: 'Sine.InOut' }); this.shot(240, 175, 1.28, 6400); });
+    this.say(4600, 'Le petit chevalier traverse la salle du trône, seul.', 2400);
+    this.T(7200, () => this.lightning(true));
+    // PLAN 3 — il ramasse la couronne, dans un rayon de lumière
+    this.T(10400, () => { this.walking = false; this.knight.setTexture('ci_knight0'); this.shot(243, 212, 2.4, 900, 'Cubic.Out'); this.pickCrown(); });
+    this.say(10900, 'Il ramasse la couronne.', 1800);
+    // PLAN 4 — il monte sur le trône
+    this.T(13300, () => { this.shot(240, 185, 1.7, 1500); this.walking = true; this.tweens.add({ targets: this, kt: 1, duration: 1500, ease: 'Sine.In', onComplete: () => { this.walking = false; } }); });
+    this.T(15000, () => this.sit());
+    this.say(16200, 'Les flammes du château le reconnaissent pour maître…', 2600);
+    // PLAN 5 — recul, titre
+    this.T(19200, () => { this.shot(240, 150, 1.0, 5200); this.tweens.add({ targets: this.title, alpha: 1, scale: { from: 1.5, to: 1 }, duration: 1400, ease: 'Cubic.Out' }); Snd.sfx('roar'); });
+    this.say(21200, '…et la légende du château recommence.', 2400);
+    // PLAN 6 — tout s'éteint, il ne reste que ses yeux
+    this.T(24800, () => this.fadeOut());
+    this.T(30200, () => { this.tweens.add({ targets: this.fin, alpha: 1, duration: 1400 }); this.tweens.add({ targets: this.thanks, alpha: 1, duration: 1400, delay: 900 }); });
+    this.T(35500, () => this.finish());
+  }
+  lightning(small) {
+    this.cameras.main.flash(small ? 120 : 220, 220, 220, 255);
+    this.winGlow.forEach(w => { w.fillAlpha = 0.9; this.tweens.add({ targets: w, fillAlpha: 0, duration: small ? 300 : 700 }); });
+    Snd.sfx('thunder');
+  }
+  igniteLight(L) {
+    if (L.lit) return; L.lit = true;
+    const f = this.add.image(L.x, L.y + 4, 'flame').setOrigin(0.5, 1).setScale(0);
+    const g = this.add.image(L.x, L.y, 'glow').setTint(0xff9a3a).setAlpha(0).setScale(L.s * 1.6).setBlendMode('ADD');
+    this.world.push(f, g); this.uiCam.ignore([f, g]); f.setDepth(5); g.setDepth(5);
+    this.tweens.add({ targets: f, scale: L.s, duration: 220, ease: 'Back.Out', onComplete: () => this.tweens.add({ targets: f, scaleX: { from: L.s * 0.85, to: L.s * 1.15 }, scaleY: { from: L.s * 0.9, to: L.s * 1.25 }, duration: 110 + Math.random() * 90, yoyo: true, repeat: -1 }) });
+    this.tweens.add({ targets: g, alpha: 0.5, duration: 260, onComplete: () => this.tweens.add({ targets: g, alpha: { from: 0.38, to: 0.55 }, duration: 150 + Math.random() * 120, yoyo: true, repeat: -1 }) });
+    this.dark.fillAlpha = Math.max(0.12, this.dark.fillAlpha - 0.045);
+    Snd.sfx('torch');
+  }
+  pickCrown() {
+    this.beam.setPosition(244, 40); this.tweens.add({ targets: this.beam, alpha: 0.85, duration: 500, yoyo: true, hold: 1700 });
+    this.tweens.add({ targets: this.crown, y: 196, angle: 0, duration: 1400, ease: 'Sine.InOut' });
+    this.tweens.add({ targets: this.crownG, y: 196, scale: 1.6, alpha: 0.7, duration: 1400, ease: 'Sine.InOut' });
+    Snd.sfx('soul'); this.T(500, () => Snd.sfx('upgrade'));
+    this.T(1700, () => { this.tweens.add({ targets: [this.crown, this.crownG], alpha: 0, duration: 400 }); this.sparks.explode(18, 244, 196); });
   }
   sit() {
-    if (this.done) return;
-    this.tweens.add({ targets: [this.knight, this.kShadow], alpha: 0, duration: 400 });
-    this.tweens.add({ targets: this.seat, alpha: 1, duration: 500 });
-    Snd.sfx('door'); this.cameras.main.shake(300, 0.004);
-    this.tweens.add({ targets: this.cameras.main, zoom: this.z * 1.35, duration: 9000, ease: 'Sine.InOut' });
-    this.time.delayedCall(1200, () => { if (this.done) return; this.tweens.add({ targets: this.eyes, alpha: 0.9, duration: 1200 }); Snd.sfx('heartbeat'); });
-    this.time.delayedCall(2600, () => this.ignite());
-    this.time.delayedCall(6200, () => { if (this.done) return; this.crown.setAlpha(1).setY(110); this.tweens.add({ targets: this.crown, y: 166, duration: 1300, ease: 'Bounce.Out' }); Snd.sfx('upgrade'); });
-    this.time.delayedCall(13000, () => this.ending());
+    this.tweens.add({ targets: [this.knight, this.kShadow], alpha: 0, duration: 250 });
+    this.seat.setAlpha(1); this.headCrown.setAlpha(1).setY(146); this.tweens.add({ targets: this.headCrown, y: 160, duration: 500, ease: 'Bounce.Out' });
+    // ÉRUPTION
+    const cam = this.cameras.main;
+    cam.flash(350, 255, 80, 30); cam.shake(1400, 0.012); Snd.sfx('boom'); Snd.sfx('roar'); Snd.sfx('slam');
+    this.shot(240, 175, 2.1, 0); this.shot(240, 178, 1.6, 3800, 'Cubic.Out');
+    this.dark.fillAlpha = 0.05;
+    this.eyes.forEach(e => this.tweens.add({ targets: e, alpha: 1, duration: 400 }));
+    this.tweens.add({ targets: this.halo, alpha: 0.6, scale: 6, duration: 1800 });
+    this.tweens.add({ targets: this.wings, alpha: 0.85, scale: 1.25, y: 150, duration: 2600, ease: 'Cubic.Out' });
+    this.winRed.forEach(w => this.tweens.add({ targets: w, fillAlpha: 0.45, duration: 1200 }));
+    this.lights.forEach(L => this.igniteLight(L));
+    this.sparks.explode(60, 240, 190);
+    this.embers.setFrequency(18);
+    // colonnes de flammes : de l'avant de la salle jusqu'au trône
+    for (let i = 0; i < 9; i++) [-1, 1].forEach(sd => this.T(i * 110, () => {
+      const y = 286 - i * 10, sc = lerp(0.95, 1.7, (y - 198) / 94) * 2.2, x = 240 + sd * (lerp(14, 70, (y - 190) / 80) + 34 + i * 2);
+      this.pillar(x, y, sc);
+    }));
+    // rideau de feu au premier plan
+    for (let i = 0; i < 16; i++) this.T(400 + i * 60, () => this.pillar(15 + i * 30 + Math.random() * 8, 300, 3.6 + Math.random() * 1.4, true));
+    for (let k = 0; k < 6; k++) this.T(k * 520, () => Snd.sfx('torch'));
   }
-  // un mur de flammes jaillit du sol et entoure le trône
-  ignite() {
-    if (this.done) return;
-    Snd.sfx('roar'); this.cameras.main.flash(300, 255, 120, 40); this.cameras.main.shake(900, 0.006);
-    this.tweens.add({ targets: this.halo, alpha: 0.5, scale: 4.5, duration: 1500 });
-    for (let i = 0; i < 26; i++) this.time.delayedCall(Math.abs(i - 13) * 90, () => {
-      if (this.done) return;
-      const side = i < 13 ? -1 : 1, x = 240 + side * (28 + Math.abs(i - 13) * 17 + Math.random() * 6), y = 200 + Math.abs(i - 13) * 5;
-      const s = 2.2 + Math.random() * 1.6 + (13 - Math.abs(i - 13)) * 0.15;
-      const f = this.add.image(x, y, 'flame').setOrigin(0.5, 1).setScale(0).setTint(Math.random() < 0.5 ? 0xff7a3a : 0xffb347);
-      const gl = this.add.image(x, y - 8, 'glow').setTint(0xff6a2a).setAlpha(0).setScale(1.4).setBlendMode('ADD');
-      this.world.push(f, gl); this.uiCam.ignore([f, gl]); this.flames.push(f, gl);
-      this.tweens.add({ targets: f, scale: s, duration: 260, ease: 'Back.Out', onComplete: () => this.tweens.add({ targets: f, scaleX: { from: s * 0.85, to: s * 1.12 }, scaleY: { from: s * 0.9, to: s * 1.3 }, duration: 110 + Math.random() * 120, yoyo: true, repeat: -1 }) });
-      this.tweens.add({ targets: gl, alpha: 0.5, duration: 300, onComplete: () => this.tweens.add({ targets: gl, alpha: { from: 0.35, to: 0.6 }, duration: 140 + Math.random() * 120, yoyo: true, repeat: -1 }) });
-      if (i % 4 === 0) Snd.sfx('torch');
-    });
-    this.embers.setFrequency(25);
+  pillar(x, y, sc, front) {
+    const f = this.add.image(x, y, 'flame').setOrigin(0.5, 1).setScale(0).setTint(Math.random() < 0.5 ? 0xff7a3a : 0xffb347);
+    const g = this.add.image(x, y - 10 * sc / 2, 'glow').setTint(0xff5a1a).setAlpha(0).setScale(sc * 0.7).setBlendMode('ADD');
+    f.setDepth(front ? 20 : 6); g.setDepth(front ? 20 : 6);
+    this.world.push(f, g); this.uiCam.ignore([f, g]); (this.flames = this.flames || []).push(f, g);
+    this.tweens.add({ targets: f, scaleX: sc, scaleY: sc * 1.8, duration: 200, ease: 'Back.Out', onComplete: () => this.tweens.add({ targets: f, scaleX: { from: sc * 0.85, to: sc * 1.1 }, scaleY: { from: sc * 1.4, to: sc * 1.9 }, duration: 100 + Math.random() * 110, yoyo: true, repeat: -1 }) });
+    this.tweens.add({ targets: g, alpha: 0.32, duration: 260 });
+    this.sparks.explode(5, x, y - 6);
   }
-  ending() {
-    if (this.done) return;
-    this.time.delayedCall(4200, () => { if (this.done) return; this.tweens.add({ targets: this.fin, alpha: 1, duration: 1200 }); });
-    this.time.delayedCall(6800, () => this.finish());
+  fadeOut() {
+    this.tweens.add({ targets: this.title, alpha: 0, duration: 1200 });
+    (this.flames || []).forEach(o => this.tweens.add({ targets: o, alpha: 0, duration: 2600 }));
+    this.embers.setFrequency(120);
+    this.tweens.add({ targets: this.blackout, fillAlpha: 1, duration: 3200, ease: 'Sine.In' });
+    // dans le noir, seuls ses yeux rougeoient… puis se ferment
+    this.T(2400, () => { this.eyesTop.forEach(e => this.tweens.add({ targets: e, alpha: 1, duration: 800 })); Snd.sfx('heartbeat'); });
+    this.T(4300, () => { this.eyesTop.forEach(e => this.tweens.add({ targets: e, alpha: 0, scaleY: 0.02, duration: 260 })); Snd.sfx('bell'); });
   }
   finish() {
     if (this.done) return; this.done = true;
+    if (this.bus && Snd.ctx) { try { this.bus.gain.setTargetAtTime(0, Snd.ctx.currentTime, 0.4); } catch (e) { } }
     this.cameras.main.fadeOut(1500, 0, 0, 0); this.uiCam.fadeOut(1500, 0, 0, 0);
     this.cameras.main.once('camerafadeoutcomplete', () => { document.body.classList.remove('nopause', 'cine'); this.scene.start('Victory'); });
   }
   update(t, dl) {
     this.ctl.update();
     if (Date.now() - this.t0 > 800 && (this.ctl.pressed('confirm') || this.ctl.pressed('act') || this.ctl.pressed('attack') || this.ctl.pressed('back'))) this.finish();
-    const k = this.kt, kx = 240, ky = lerp(292, 198, k), sc = lerp(1.7, 0.95, k);
-    this.knight.setPosition(kx, ky).setScale(sc); this.kShadow.setPosition(kx, ky).setScale(sc * 0.8, sc * 0.5);
-    if (k > 0 && k < 1) { this.stepT += dl; if (this.stepT > 280) { this.stepT = 0; this.knight.setTexture(this.knight.texture.key === 'ci_knight0' ? 'ci_knight1' : 'ci_knight0'); Snd.sfx('skel_step'); } }
-    const cam = this.cameras.main; cam.centerOn(240, lerp(150, 165, Math.min(1, (cam.zoom / this.z - 1) / 0.35)));
-    this.sub.setPosition(LW(this) / 2, 540 - 56); this.fin.setPosition(LW(this) / 2, 230);
-    this.skip.setPosition(LW(this) - 16, 540 - 10);
+    const k = this.kt, ky = lerp(300, 200, k), sc = lerp(1.7, 0.95, k);
+    this.knight.setPosition(240, ky).setScale(sc); this.kShadow.setPosition(240, ky).setScale(sc * 0.8, sc * 0.5);
+    if (this.walking) { this.stepT += dl; if (this.stepT > 300) { this.stepT = 0; this.knight.setTexture(this.knight.texture.key === 'ci_knight0' ? 'ci_knight1' : 'ci_knight0'); Snd.sfx('step'); } }
+    // les lumières s'allument quand il passe
+    if (this.lights) this.lights.forEach(L => { if (!L.lit && k >= L.k) this.igniteLight(L); });
+    const cam = this.cameras.main, cs = this.cs; cam.setZoom(this.z * cs.z); cam.centerOn(cs.x, cs.y);
+    const lw = LW(this);
+    this.sub.setPosition(lw / 2, 540 - 82); this.title.setPosition(lw / 2, 120); this.fin.setPosition(lw / 2, 240); this.thanks.setPosition(lw / 2, 300);
+    this.skip.setPosition(lw - 16, 540 - 18);
   }
 }

@@ -86,6 +86,7 @@ const Snd = {
       // ---------- bruitages sombres (v0.18) ----------
       case 'step': this.noise(0.05, 0.05 + Math.random() * 0.03, 'lowpass', 700 + Math.random() * 400, 180); this.tone('sine', 90 + Math.random() * 30, 50, 0.05, 0.03); break;
       case 'land': this.noise(0.12, 0.14, 'lowpass', 900, 120); this.tone('sine', 110, 40, 0.14, 0.09); break;
+      case 'thunder': this.noise(2.4, 0.35, 'lowpass', 1400, 60); this.noise(0.25, 0.3, 'highpass', 3000, 900); this.tone('sine', 60, 30, 1.8, 0.12, 0.05); break;
       case 'whoosh': this.noise(0.35, 0.12, 'bandpass', 300, 1400); this.tone('sine', 70, 55, 0.4, 0.05); break;
       case 'close': this.noise(0.25, 0.09, 'bandpass', 1400, 300); break;
       case 'drip': { const f = 900 + Math.random() * 700; this.tone('sine', f, f * 2.2, 0.08, 0.06); this.tone('sine', f * 0.7, f * 1.6, 0.07, 0.025, 0.18); } break;
