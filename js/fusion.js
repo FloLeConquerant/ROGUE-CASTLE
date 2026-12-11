@@ -277,7 +277,9 @@ class FusionScene extends Phaser.Scene {
     this.add.text(480, 78, 'Donne 2 pouvoirs : il en forge 1 plus puissant qui garde leurs effets. Une fusion par étage.', { fontFamily: FONT, fontSize: '14px', color: '#b9b0e0' }).setOrigin(0.5);
     const run = Save.data.run, owned = fusionOwned(run), known = Save.data.fusions || [];
     // on ne voit que les recettes possibles maintenant, et celles déjà découvertes : le reste est à trouver soi-même
-    this.ids = Object.keys(FUSIONS).filter(id => canFuse(run, id) || known.includes(id)).sort((a, b) => (canFuse(run, b) ? 1 : 0) - (canFuse(run, a) ? 1 : 0));
+    // toutes les recettes sont affichées : d'abord celles possibles, puis celles dont tu as déjà un ingrédient
+    const score = id => canFuse(run, id) ? 3 : FUSIONS[id].of.some(k => owned.includes(k)) ? 2 : known.includes(id) ? 1 : 0;
+    this.ids = Object.keys(FUSIONS).sort((a, b) => score(b) - score(a));
     this.nOk = this.ids.filter(id => canFuse(run, id)).length;
     const hidden = Object.keys(FUSIONS).length - this.ids.filter(id => known.includes(id) || canFuse(run, id)).length;
     this.list = this.add.container(0, 0);
@@ -302,7 +304,7 @@ class FusionScene extends Phaser.Scene {
       return { bg, id, ok };
     });
     if (!this.rows.length) this.add.text(480, 230, 'Tu n\'as aucun pouvoir qui se marie avec un autre.\nOuvre des coffres, achète chez le marchand, puis reviens me voir.', { fontFamily: FONT, fontSize: '16px', color: '#cfc8f0', align: 'center', lineSpacing: 6 }).setOrigin(0.5);
-    this.add.text(480, 452, hidden > 0 ? hidden + ' recette' + (hidden > 1 ? 's' : '') + ' encore inconnue' + (hidden > 1 ? 's' : '') + '… À toi de les découvrir.' : 'Tu connais toutes les recettes du mage !', { fontFamily: FONT, fontSize: '12px', color: '#8a7aa0' }).setOrigin(0.5);
+    this.add.text(480, 452, this.ids.length + ' recettes en tout · ' + this.nOk + ' possible' + (this.nOk > 1 ? 's' : '') + ' maintenant · fais défiler la liste', { fontFamily: FONT, fontSize: '12px', color: '#8a7aa0' }).setOrigin(0.5);
     this.top = top; this.RHt = RHt; this.view = bot - top;
     this.scroll = 0; this.maxScroll = Math.max(0, this.ids.length * RHt - this.view + 8);
     this.input.on('pointerdown', (pt) => { this.dragY = pt.y; this.drag0 = this.scroll; this.dragged = false; this.freshDown = this.isReady(); });

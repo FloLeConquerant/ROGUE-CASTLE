@@ -98,7 +98,7 @@ class TitleScene extends Phaser.Scene {
     this.add.text(240, Math.min(266, 276 - top - 8), touch ? '' : 'ZQSD ou flèches : bouger · Z : sauter · Clic gauche : épée · Clic droit : roulade · E : action\nChanger les touches : menu « Paramètres »', { fontFamily: FONT, fontSize: '8px', color: '#b9b0e0', stroke: '#0b0a14', strokeThickness: 3, align: 'center', lineSpacing: 2 }).setOrigin(0.5, 1).setResolution(3);
     if (d.souls || d.deaths) this.add.text(8, top + 6, (d.souls || 0) + ' âmes · ' + d.deaths + ' morts' + (d.wins ? ' · ' + d.wins + ' victoire' + (d.wins > 1 ? 's' : '') : ''), { fontFamily: FONT, fontSize: '7px', color: '#8f86b8' }).setResolution(3);
     this.keysBox = null;
-    this.add.text(472, top + 6, 'v0.18', { fontFamily: FONT, fontSize: '8px', color: '#6a6290' }).setOrigin(1, 0).setResolution(3);
+    this.add.text(472, top + 6, 'v0.18.1', { fontFamily: FONT, fontSize: '8px', color: '#6a6290' }).setOrigin(1, 0).setResolution(3);
     Snd.play('title');
     cam.fadeIn(500, 0, 0, 0);
   }
