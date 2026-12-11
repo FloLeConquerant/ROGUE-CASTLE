@@ -58,6 +58,7 @@ class BootScene extends Phaser.Scene {
 class TitleScene extends Phaser.Scene {
   constructor() { super('Title'); }
   create() {
+    document.body.classList.remove('hasBomb', 'hasPot', 'menu');
     const ab = document.getElementById('actb'); if (ab) { ab.textContent = 'Action'; ab.classList.remove('ready'); }
     this.ctl = new Ctl(this); this.ctl.prime();
     const cam = this.cameras.main; const top = fitCam(this, false);
@@ -92,7 +93,7 @@ class TitleScene extends Phaser.Scene {
       } }
     ], { gap: 13, size: 11 });
     const touch = document.body.classList.contains('touch');
-    this.add.text(240, Math.min(260, 270 - top - 8), touch ? 'Touchez un choix pour commencer' : 'Flèches : bouger · ↑ : sauter · X : épée (↑+X en haut, ↓+X en l’air : rebond) · C : roulade · E : action', { fontFamily: FONT, fontSize: '7px', color: '#8f86b8' }).setOrigin(0.5).setResolution(3);
+    this.add.text(240, Math.min(260, 270 - top - 8), touch ? 'Touchez un choix pour commencer' : 'Flèches : bouger · ↑ : sauter · X : épée (↑+X en haut, ↓+X en l’air : rebond) · C : roulade · E : action · V : bombe · B : fiole', { fontFamily: FONT, fontSize: '7px', color: '#8f86b8' }).setOrigin(0.5).setResolution(3);
     if (d.souls || d.deaths) this.add.text(8, top + 6, (d.souls || 0) + ' âmes · ' + d.deaths + ' morts' + (d.wins ? ' · ' + d.wins + ' victoire' + (d.wins > 1 ? 's' : '') : ''), { fontFamily: FONT, fontSize: '7px', color: '#8f86b8' }).setResolution(3);
     Snd.play('title');
     cam.fadeIn(500, 0, 0, 0);
@@ -108,6 +109,7 @@ class HubScene extends Phaser.Scene {
   constructor() { super('Hub'); }
   init(data) { this.fromCastle = !!(data && data.fromCastle); }
   create() {
+    document.body.classList.remove('hasBomb', 'hasPot', 'menu');
     this.entering = false; this.sayT = 0; this.tipHold = 0; this.bubbleT = null;
     this.ctl = new Ctl(this); this.ctl.prime();
     const cam = this.cameras.main; const top = fitCam(this, 316);
@@ -317,6 +319,12 @@ class UIScene extends Phaser.Scene {
       if (cb >= 3) { this.comboT.setText('x' + cb).setColor(cb >= 20 ? '#ff5a6e' : cb >= 10 ? '#ff9a3a' : '#ffd76a'); this.comboS.setText('combo'); this.tweens.add({ targets: this.comboT, scale: { from: 1.35, to: 1 }, duration: 140 }); }
       else { this.comboT.setText(''); this.comboS.setText(''); }
     }
+    const ik = (run.potions || 0) + '/' + (run.bombs || 0);
+    if (ik !== this.itemKey) {
+      this.itemKey = ik; (this.itemObjs || []).forEach(o => o.destroy()); this.itemObjs = [];
+      let x = 26; const touch = document.body.classList.contains('touch');
+      [['potion', run.potions, 'B'], ['bomb', run.bombs, 'V']].forEach(([key, n, k]) => { if (!n) return; this.itemObjs.push(this.add.image(x, 172, key).setScale(key === 'bomb' ? 2.6 : 2.2)); this.itemObjs.push(this.add.text(x + 14, 172, 'x' + n + (touch ? '' : ' (' + k + ')'), { fontFamily: FONT, fontSize: '14px', color: '#efeaff', stroke: '#0b0a14', strokeThickness: 3 }).setOrigin(0, 0.5)); x += touch ? 64 : 96; });
+    }
     const uk = run.ups.join(',');
     if (uk !== this.upKey) {
       this.upKey = uk; this.upIcons.forEach(o => o.destroy()); this.upIcons = [];
@@ -396,23 +404,23 @@ class TalkScene extends Phaser.Scene {
     const c = this.box; this.box = null; if (!c) return;
     if (now) c.destroy(); else this.tweens.add({ targets: c, alpha: 0, duration: 300, onComplete: () => c.destroy() });
   }
-  showCard({ id, price, potion, afford }) {
+  showCard({ id, price, afford, have }) {
     this.scene.bringToTop();
-    const key = id + ':' + price + ':' + afford;
+    const key = id + ':' + price + ':' + afford + ':' + have; const cons = CONS[id];
     if (this.card && this.cardKey === key) return;
     this.hideCard(true); this.cardKey = key;
     const W = LW(this), cx = W / 2, y = 196, w = 440;
-    const u = potion ? { n: 'Fiole de sang', d: 'Rend 1 cœur', c: 0xff5a6e } : UPG[id];
+    const u = cons || UPG[id];
     const c = this.card = this.add.container(0, 0).setAlpha(0);
     const g = this.add.graphics();
     g.fillStyle(0x07060f, 0.78).fillRect(cx - w / 2, y, w, 84);
     this.ornament(g, cx, y, w, u.c, 0.9); this.ornament(g, cx, y + 84, w, u.c, 0.9);
     c.add(g);
     c.add(this.add.image(cx - w / 2 + 44, y + 42, 'glow').setTint(u.c).setAlpha(0.35).setScale(1.1).setBlendMode('ADD'));
-    c.add(this.add.image(cx - w / 2 + 44, y + 42, potion ? 'potion' : 'ic_' + id).setScale(potion ? 4 : 3));
+    c.add(this.add.image(cx - w / 2 + 44, y + 42, cons ? cons.icon : 'ic_' + id).setScale(cons ? 4 : 3));
     c.add(this.add.text(cx - w / 2 + 86, y + 22, u.n, { fontFamily: TFONT, fontSize: '18px', fontStyle: '700', color: '#' + u.c.toString(16).padStart(6, '0') }).setOrigin(0, 0.5));
     c.add(this.add.text(cx - w / 2 + 86, y + 46, u.d, { fontFamily: FONT, fontSize: '14px', color: '#efeaff', wordWrap: { width: w - 110 } }).setOrigin(0, 0.5));
-    if (price !== undefined) c.add(this.add.text(cx - w / 2 + 86, y + 68, price + ' pièces' + (afford ? '' : ' · pas assez'), { fontFamily: FONT, fontSize: '14px', color: afford ? '#ffd76a' : '#ff8a8a' }).setOrigin(0, 0.5));
+    if (price !== undefined) c.add(this.add.text(cx - w / 2 + 86, y + 68, price + ' pièces' + (afford ? '' : ' · pas assez') + (cons ? ' · tu en as ' + have + '/' + cons.max : ''), { fontFamily: FONT, fontSize: '14px', color: afford ? '#ffd76a' : '#ff8a8a' }).setOrigin(0, 0.5));
     this.tweens.add({ targets: c, alpha: 1, duration: 160 });
   }
   hideCard(now) {
@@ -596,6 +604,7 @@ function drawMap(g, run, cx, cy, cw, ch, gap, halfW, halfH) {
       if (r.type === 'fusion') { const s = u / 3; g.fillStyle(0xb05cff).fillPoints([{ x, y: y - s }, { x: x + s * 0.8, y }, { x, y: y + s }, { x: x - s * 0.8, y }], true); }
       if (r.type === 'chest' || (r.type === 'secret' && r.skill)) g.fillStyle(0xffd76a).fillRect(x - u / 6, y - u / 6, u / 3, u / 3);
       if (r.type === 'secret') g.lineStyle(1, 0xc98fff).strokeRect(x - cw / 2, y - ch / 2, cw, ch);
+      if (r.type === 'sanctum') { g.lineStyle(1, 0xfff0b0).strokeRect(x - cw / 2, y - ch / 2, cw, ch); g.fillStyle(0xfff0b0).fillCircle(x, y, u / 4); }
       // le marchand : une petite bourse dorée
       if (r.type === 'start') { const s = u / 3.2; g.fillStyle(0x0b0a14).fillCircle(x, y + s * 0.25, s * 1.15); g.fillStyle(0xd4a640).fillCircle(x, y + s * 0.25, s); g.fillTriangle(x - s * 0.6, y - s * 0.9, x + s * 0.6, y - s * 0.9, x, y - s * 0.3); g.fillStyle(0xffe08a).fillRect(x - s * 0.15, y, s * 0.3, s * 0.5); }
     } else { g.fillStyle(0x16121f).fillRect(x - cw / 2, y - ch / 2, cw, ch); g.lineStyle(1, 0x51497a, 0.8).strokeRect(x - cw / 2, y - ch / 2, cw, ch); }
@@ -638,6 +647,7 @@ class DeathScene extends Phaser.Scene {
   constructor() { super('Death'); }
   init(d) { this.info = d; }
   create() {
+    document.body.classList.remove('hasBomb', 'hasPot', 'menu');
     const ab = document.getElementById('actb'); if (ab) { ab.textContent = 'Action'; ab.classList.remove('ready'); }
     this.ctl = new Ctl(this); this.ctl.prime();
     const d = Save.data; Meta.check();
@@ -710,7 +720,7 @@ class VictoryScene extends Phaser.Scene {
   if (touch) document.body.classList.add('touch');
   document.querySelectorAll('#touch [data-k]').forEach(b => {
     const k = b.dataset.k;
-    const on = e => { e.preventDefault(); Snd.init(); Touch[k] = 1; b.classList.add('on'); };
+    const on = e => { e.preventDefault(); Snd.init(); Touch[k] = 1; TouchTap[k] = 1; b.classList.add('on'); };
     const off = e => { e.preventDefault(); Touch[k] = 0; b.classList.remove('on'); };
     b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
     b.addEventListener('contextmenu', e => e.preventDefault());

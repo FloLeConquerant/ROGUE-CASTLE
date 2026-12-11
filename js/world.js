@@ -74,6 +74,18 @@ const UPG = {
   familier: { n: 'Chauve-souris familière', d: 'Une petite chauve-souris te suit et tire sur les ennemis', p: 55, w: 0.6, c: 0xb05cff, s: 4 },
   voile: { n: 'Voile de la Veilleuse', d: 'Après un coup reçu, tu restes intouchable 2 fois plus longtemps', p: 40, c: 0x6ff7d0, s: 4 },
   faux: { n: 'Faux du fossoyeur', d: 'Arme : très longue portée, chaque ennemi vaincu a 1 chance sur 8 de rendre un cœur', p: 50, weapon: 1, c: 0xdfe4f5, s: 4 },
+  // v0.15 : nouveaux pouvoirs de base (pas besoin d'âmes)
+  saut: { n: 'Bottes à ressort', d: 'Tu sautes plus haut', p: 25, c: 0x9fe8a0 },
+  planeur: { n: 'Cape de planeur', d: 'Garde le saut appuyé en tombant pour planer doucement', p: 30, c: 0x8a9aff },
+  grimoire: { n: 'Grimoire de feu', d: 'Ton 3e coup lance une boule de feu devant toi', p: 40, c: 0xff8a3a },
+  sceau: { n: 'Sceau de givre', d: 'Ta roulade projette 3 éclats de glace qui gèlent (pas les boss)', p: 40, c: 0x9fdcff },
+  aura: { n: 'Aura sacrée', d: 'Une aura dorée blesse les ennemis tout près de toi', p: 40, c: 0xffd76a },
+  marteau: { n: 'Marteau du ciel', d: 'Rebondir sur un ennemi crée une onde de choc autour', p: 35, c: 0xdfe4f5 },
+  regen: { n: 'Flamme de vie', d: 'Chaque salle nettoyée a 1 chance sur 4 de rendre 1 cœur', p: 40, w: 0.8, c: 0x6ff7a0 },
+  chance: { n: 'Trèfle du pendu', d: '+8 % de coups critiques et +25 % de pièces', p: 25, c: 0x6fd76a },
+  combo: { n: 'Lame dansante', d: 'Plus ton combo monte, plus tu frappes fort (jusqu\'à +50 %)', p: 35, c: 0xff9ad0 },
+  lance: { n: 'Lance du garde', d: 'Arme : longue portée, vitesse moyenne', p: 35, weapon: 1, c: 0xdfe4f5 },
+  lune: { n: 'Rosée de lune', d: 'Tes fioles de sang rendent 2 cœurs au lieu d\'1', p: 25, c: 0xc8d8ff },
   moisson: { n: 'Moisson d\'âmes', d: 'Chaque boss laisse 1 âme de plus', p: 70, w: 0.35, c: 0x6ff7d0, s: 5 }
 };
 function wpick(R, ids) { const tot = ids.reduce((a, k) => a + (UPG[k].w || 1), 0); let r = R() * tot; for (const k of ids) { r -= UPG[k].w || 1; if (r <= 0) return k; } return ids[ids.length - 1]; }
@@ -100,7 +112,8 @@ const WEAPONS = {
   lasso: { n: 'Lasso', dmg: 0.8, reach: 42, dur: 0.32 },
   dague: { n: 'Dague rapide', dmg: 0.7, reach: 15, dur: 0.15 },
   hache: { n: 'Hache du bourreau', dmg: 2.4, reach: 25, dur: 0.48 },
-  faux: { n: 'Faux du fossoyeur', dmg: 1.15, reach: 36, dur: 0.32 }
+  faux: { n: 'Faux du fossoyeur', dmg: 1.15, reach: 36, dur: 0.32 },
+  lance: { n: 'Lance du garde', dmg: 1.1, reach: 32, dur: 0.28 }
 };
 const isUnlocked = k => !UPG[k].fu && (!UPG[k].s || (Save.data && Save.data.unlocked.includes(k)));
 function availableUpgrades(owned) {
@@ -186,6 +199,15 @@ function genFloor(seed, floor) {
   if (secret) secret.skill = R() < 0.4;
   // Coffres de compétences : 2 au maximum par étage (salle secrète comprise)
   shuffle(R, rooms.filter(r => r.type === 'combat' && r.dist >= 1 && r.secret === undefined)).slice(0, secret && secret.skill ? 1 : 2).forEach(r => r.type = 'chest');
+  // Sanctuaire céleste : très rare, caché derrière un 2e mur presque invisible AU FOND de la salle secrète
+  if (secret && floor >= 2 && R() < 0.3) {
+    for (const d of shuffle(R, ['L', 'R'])) {
+      const nx = secret.gx + DIRS[d][0];
+      if (at[nx + ',' + secret.gy] || secret.ex[d] !== undefined) continue;
+      const s2 = add(nx, secret.gy); s2.type = 'sanctum'; s2.hidden = true; s2.host = secret.id; s2.dist = secret.dist + 1;
+      secret.ex[d] = s2.id; s2.ex[OPP[d]] = secret.id; secret.secret = d; secret.subtle = true; break;
+    }
+  }
   for (const r of rooms) {
     r.w = 24;
   }
@@ -300,8 +322,11 @@ function buildRoom(fl, room) {
   if (t === 'secret') {
     if (room.skill) { info.altar = true; info.chests.push({ x: cx * TS + 8, y: FLY, rare: true, altar: true, coins: 0, item: 'up' }); }
     else for (let i = 0; i < 6 + f; i++) info.decor.push({ coinPile: true, x: (cx - 3) * TS + R() * 6 * TS, y: FLY - 8 });
-    info.potion = { x: (room.ex.L !== undefined ? w - 4 : 4) * TS, y: FLY };
+    const entL = room.ex.L !== undefined && room.secret !== 'L';
+    info.potion = { x: (entL ? w - 4 : 4) * TS, y: FLY };
   }
+  if (t === 'sanctum') { info.fruit = { x: cx * TS + 8, y: FLY }; info.golden = true; }
+  info.subtle = !!room.subtle;
   // Décor varié : chaque salle reçoit un ou deux thèmes
   const TH = themeOf(f);
   const themes = shuffle(R, ['vines', 'webs', 'banners', 'bones', 'candles', 'roots', 'cracks'].filter(k => TH.decor.includes(k))).slice(0, t === 'boss' ? 1 : ri(R, 1, 2));
@@ -330,31 +355,39 @@ function buildRoom(fl, room) {
 }
 
 // ---------- Commandes : clavier, manette, tactile ----------
-const Touch = { left: 0, right: 0, up: 0, down: 0, jump: 0, attack: 0, roll: 0, pause: 0, act: 0 };
+const Touch = { left: 0, right: 0, up: 0, down: 0, jump: 0, attack: 0, roll: 0, pause: 0, act: 0, bomb: 0, potion: 0 };
+// un appui très court sur un bouton tactile (relâché avant l'image suivante) compte quand même
+const TouchTap = {};
 class Ctl {
   constructor(scene) {
     this.s = scene; this.prev = {}; this.cur = {};
     const K = Phaser.Input.Keyboard.KeyCodes;
-    this.k = scene.input.keyboard.addKeys({ left: K.LEFT, right: K.RIGHT, up: K.UP, down: K.DOWN, x: K.X, j: K.J, c: K.C, k: K.K, space: K.SPACE, esc: K.ESC, p: K.P, enter: K.ENTER, shift: K.SHIFT, e: K.E }, false);
+    this.k = scene.input.keyboard.addKeys({ left: K.LEFT, right: K.RIGHT, up: K.UP, down: K.DOWN, x: K.X, j: K.J, c: K.C, k: K.K, space: K.SPACE, esc: K.ESC, p: K.P, enter: K.ENTER, shift: K.SHIFT, e: K.E, v: K.V, b: K.B }, false);
   }
   update() {
     const k = this.k, gp = this.s.input.gamepad, pad = gp && gp.total ? gp.pad1 : null;
     const bt = i => !!(pad && pad.buttons[i] && pad.buttons[i].pressed);
     const ax = pad ? pad.leftStick.x : 0, ay = pad ? pad.leftStick.y : 0;
+    const T = n => !!Touch[n] || !!TouchTap[n];
     this.prev = this.cur;
     const c = {
-      left: k.left.isDown || ax < -0.4 || bt(14) || !!Touch.left,
-      right: k.right.isDown || ax > 0.4 || bt(15) || !!Touch.right,
-      up: k.up.isDown || ay < -0.6 || bt(12) || !!Touch.up,
-      down: k.down.isDown || ay > 0.5 || bt(13) || !!Touch.down,
-      attack: k.x.isDown || k.j.isDown || bt(2) || !!Touch.attack,
-      act: k.e.isDown || k.enter.isDown || bt(3) || !!Touch.act,
-      roll: k.c.isDown || k.k.isDown || k.shift.isDown || bt(1) || bt(5) || bt(7) || !!Touch.roll,
-      pause: k.esc.isDown || k.p.isDown || bt(9) || !!Touch.pause
+      left: k.left.isDown || ax < -0.4 || bt(14) || T('left'),
+      right: k.right.isDown || ax > 0.4 || bt(15) || T('right'),
+      up: k.up.isDown || ay < -0.6 || bt(12) || T('up'),
+      down: k.down.isDown || ay > 0.5 || bt(13) || T('down'),
+      attack: k.x.isDown || k.j.isDown || bt(2) || T('attack'),
+      act: k.e.isDown || k.enter.isDown || bt(3) || T('act'),
+      roll: k.c.isDown || k.k.isDown || k.shift.isDown || bt(1) || bt(5) || bt(7) || T('roll'),
+      pause: k.esc.isDown || k.p.isDown || bt(9) || T('pause'),
+      bomb: k.v.isDown || bt(4) || T('bomb'),
+      potion: k.b.isDown || bt(6) || T('potion')
     };
-    c.jump = k.up.isDown || k.space.isDown || bt(0) || bt(12) || !!Touch.jump;
-    c.confirm = k.enter.isDown || k.space.isDown || k.x.isDown || k.j.isDown || bt(0) || bt(2) || !!Touch.attack || !!Touch.jump;
-    c.back = k.esc.isDown || bt(1) || bt(9) || !!Touch.pause;
+    c.jump = k.up.isDown || k.space.isDown || bt(0) || bt(12) || T('jump');
+    c.confirm = k.enter.isDown || k.space.isDown || k.x.isDown || k.j.isDown || bt(0) || bt(2) || T('attack') || T('jump');
+    c.back = k.esc.isDown || bt(1) || bt(9) || T('pause');
+    // si le bouton a déjà été relâché, l'image suivante le voit relâché (sinon il resterait bloqué)
+    for (const n in TouchTap) { if (TouchTap[n] && !Touch[n] && this.prev[n] === false) TouchTap[n] = 0; }
+    for (const n in TouchTap) if (TouchTap[n] && !Touch[n] && c[n]) TouchTap[n] = 0;
     this.cur = c;
   }
   prime() { this.update(); this.update(); }

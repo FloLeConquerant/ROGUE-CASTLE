@@ -8,7 +8,7 @@ function statsFromRun(run) {
   const up = {}; ups.forEach(k => up[k] = true);
   return {
     up,
-    crit: 0.12 + (has('crit') ? 0.15 : 0) + (has('f_bourreau') ? 0.1 : 0), critX: has('f_bourreau') ? 3 : 2,
+    crit: 0.12 + (has('crit') ? 0.15 : 0) + (has('f_bourreau') ? 0.1 : 0) + (has('chance') ? 0.08 : 0), jumpK: has('f_envol') ? 1.22 : has('saut') ? 1.12 : 1, glide: has('f_envol') ? 26 : has('planeur') ? 42 : 0, critX: has('f_bourreau') ? 3 : 2,
     speed: has('f_vent') ? 152 : has('pieds') ? 134 : 112,
     lasso, knock: lasso ? 330 : 130,
     dmg: wp.dmg * (1 + 0.5 * cnt('force')) * (has('pacte') ? 2 : 1) * (has('f_titan') ? 1.25 : 1) * (lasso && has('f_fouet') ? 1.6 : 1),
@@ -21,7 +21,7 @@ const PlayerMixin = {
   initPlayer(x, y) {
     const p = this.player = this.physics.add.sprite(x, y, 'k_idle').setDepth(20).setScale(CHAR_SCALE);
     p.body.setSize(8, 13).setOffset(2, 4);
-    p.setMaxVelocity(400, 420);
+    p.setMaxVelocity(420, 480);
     this.ps = Object.assign({ face: 1, inv: 0, rollCd: 0, rolling: 0, atk: 0, atkCd: 0, atkDur: 0.2, coy: 0, buf: 0, drop: 0, lock: 0, comboT: 0, combo: 0, jumps: 0, airRoll: true, jumping: false, anim: 0, wall: 0 }, statsFromRun(Save.data.run));
     this.actT = null; this.actVerb = 'x'; this.setAction(null); { const b = document.querySelector('button.a'); if (b) b.textContent = this.ps.lasso ? 'Lasso' : 'Épée'; }
     this.slash = this.add.image(0, 0, 'slash').setDepth(21).setVisible(false).setBlendMode('ADD');
@@ -49,7 +49,7 @@ const PlayerMixin = {
     return !!t && t.index === 2;
   },
   doJump(v = 370, air = false) {
-    const st = this.ps; this.player.setVelocityY(-v); st.jumping = true; st.buf = 0; st.coy = 0;
+    const st = this.ps; this.player.setVelocityY(-v * (st.jumpK || 1)); st.jumping = true; st.buf = 0; st.coy = 0;
     this.tweens.add({ targets: this.player, scaleX: { from: CHAR_SCALE * 0.85, to: CHAR_SCALE }, scaleY: { from: CHAR_SCALE * 1.2, to: CHAR_SCALE }, duration: 160 });
     Snd.sfx('jump'); this.dust.explode(5, this.player.x, this.player.body.bottom);
     if (this.onJump) this.onJump(air ? 'air' : 'ground');
@@ -103,6 +103,7 @@ const PlayerMixin = {
         else if (wall) { p.setVelocity(-wall * 170, -340); st.lock = 0.18; st.face = -wall; st.buf = 0; st.jumping = true; Snd.sfx('jump'); if (this.onJump) this.onJump('wall'); }
         else if (st.jumps > 0) { st.jumps--; this.doJump(340, true); }
       }
+      if (st.glide && !onG && !wall && c.cur.jump && b.velocity.y > st.glide) { p.setVelocityY(st.glide); if (Math.random() < 0.3) this.dust.explode(1, p.x, p.y + 6); }
       if (!c.cur.jump && st.jumping && b.velocity.y < -120) { p.setVelocityY(b.velocity.y * 0.45); st.jumping = false; }
       if (b.velocity.y >= 0) st.jumping = false;
       if (c.pressed('roll') && st.rollCd <= 0 && (onG || st.airRoll)) {
@@ -165,6 +166,7 @@ const PlayerMixin = {
     if (st.lasso) Snd.sfx('throw');
     if (st.up.f_spectre && st.combo % 2 === 1 && this.spawnSpectral) { this.spawnSpectral(st.face); this.spawnSpectral(-st.face); }
     else if (st.combo === 2 && st.up.lame && this.spawnSpectral) this.spawnSpectral(st.face);
+    if (st.up.grimoire && this.fireball && (st.up.f_brasier ? st.combo % 2 === 1 : st.combo === 2)) this.fireball(st.face);
   },
   attackRect() {
     const st = this.ps, p = this.player, r = st.reach * CHAR_SCALE;

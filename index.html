@@ -34,6 +34,12 @@ body.touch #touch{display:block}
 #touch .x.ready{opacity:1;background:rgba(255,179,71,.45);border-color:#ffb347;color:#fff}
 #touch .u{left:calc(49px + env(safe-area-inset-left));bottom:calc(88px + env(safe-area-inset-bottom))}
 body.ladder #touch .u{border-color:#ffb347;background:rgba(255,179,71,.3)}
+#touch .bm,#touch .pt{display:none;bottom:calc(92px + env(safe-area-inset-bottom));width:62px;height:40px;border-radius:12px;font-size:12px}
+#touch .bm{right:calc(154px + env(safe-area-inset-right));border-color:rgba(255,160,64,.6)}
+#touch .pt{right:calc(84px + env(safe-area-inset-right));border-color:rgba(255,90,110,.6)}
+body.hasBomb #touch .bm,body.hasPot #touch .pt{display:block}
+body.menu #touch button:not(.o){display:none!important}
+body.nopause #touch .bm,body.nopause #touch .pt{display:none}
 #touch .p{left:50%;margin-left:-22px;top:calc(8px + env(safe-area-inset-top));width:44px;height:44px;border-radius:10px;font-size:13px}
 body.nopause #touch .p{display:none}
 body.touch::before{content:'Tourne ton téléphone pour jouer en grand';position:fixed;top:calc(70px + env(safe-area-inset-top));left:0;right:0;text-align:center;color:#8f86b8;font-size:15px;display:none}
@@ -52,6 +58,8 @@ body.touch::before{content:'Tourne ton téléphone pour jouer en grand';position
   <button class="j" data-k="jump">Saut</button>
   <button class="o" data-k="roll">Roulade</button>
   <button class="x" id="actb" data-k="act">Action</button>
+  <button class="bm" id="bombb" data-k="bomb">Bombe</button>
+  <button class="pt" id="potb" data-k="potion">Fiole</button>
   <button class="p" data-k="pause" aria-label="Pause">❚❚</button>
 </div>
 <script src="js/phaser.min.js"></script>

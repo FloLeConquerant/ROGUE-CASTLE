@@ -26,26 +26,37 @@ const FUSIONS = {
   f_midas: { of: ['aimant', 'force'], n: 'Lame de Midas', d: 'Pièces x2, chaque coup peut faire tomber une pièce. Garde les dégâts', c: 0xffd76a },
   f_eclair: { of: ['vif', 'foudre'], n: 'Poignet de foudre', d: 'Attaques encore plus rapides et la foudre frappe tous les 3 coups', c: 0xfff07a },
   f_fouet: { of: ['lasso', 'feu'], n: 'Fouet de flammes', d: 'Le lasso devient un fouet de feu : plus de dégâts et brûlure longue', c: 0xff7a2a },
-  f_infernal: { of: ['hache', 'feu'], weapon: 1, n: 'Hache infernale', d: 'Arme : frappe énormément et chaque coup fait jaillir des flammes autour de la cible', c: 0xff5a2a },
-  f_tempete: { of: ['longue', 'foudre'], weapon: 1, n: 'Épée tempête', d: 'Arme : longue et rapide, la foudre frappe tous les 3 coups et fait plus mal', c: 0xfff07a },
+  f_infernal: { of: ['hache', 'feu'], weapon: 1, n: 'Hache infernale', d: 'Arme : frappe fort et chaque coup fait jaillir de petites flammes autour de la cible', c: 0xff5a2a },
+  f_tempete: { of: ['longue', 'foudre'], weapon: 1, n: 'Épée tempête', d: 'Arme : épée longue un peu plus vive, la foudre frappe tous les 3 coups', c: 0xfff07a },
   f_crocs: { of: ['dague', 'vampire'], weapon: 1, n: 'Crocs du vampire', d: 'Arme : dague éclair, tu regagnes 1 cœur tous les 7 ennemis vaincus', c: 0xc0304a },
   f_faucheuse: { of: ['faux', 'moisson'], weapon: 1, n: 'Faux de la Moisson', d: 'Arme : immense portée, 1 chance sur 5 de rendre un cœur, et chaque boss laisse 2 âmes de plus', c: 0x6ff7d0 },
-  f_glaive: { of: ['epee', 'force'], weapon: 1, n: 'Glaive du chevalier', d: 'Arme : ta petite épée reforgée, plus longue et beaucoup plus tranchante', c: 0xdfe4f5 },
+  f_glaive: { of: ['epee', 'force'], weapon: 1, n: 'Glaive du chevalier', d: 'Arme : ta petite épée reforgée, un peu plus longue et plus tranchante', c: 0xdfe4f5 },
   f_mur: { of: ['accroche', 'epines'], n: 'Gantelets d\'épines', d: 'Accroche aux murs. Un saut mural projette des épines tout autour', c: 0xb0b8d0 },
+  f_comete: { of: ['grimoire', 'double'], n: 'Pluie de comètes', d: 'Chaque saut en l\'air lance une boule de feu. Garde le grimoire et le double saut', c: 0xff9a3a },
+  f_brasier: { of: ['grimoire', 'feu'], n: 'Grimoire infernal', d: 'La boule de feu part tous les 2 coups et explose à l\'impact', c: 0xff5a2a },
+  f_sanctuaire: { of: ['aura', 'epines'], n: 'Aura d\'épines', d: 'Ton aura sacrée devient plus grande et blesse deux fois plus', c: 0xffe08a },
+  f_tonnerre: { of: ['marteau', 'foudre'], n: 'Marteau de l\'orage', d: 'Chaque rebond sur un ennemi fait une onde de choc et appelle la foudre', c: 0xfff07a },
+  f_envol: { of: ['planeur', 'saut'], n: 'Ailes du griffon', d: 'Tu sautes encore plus haut et tu planes très lentement', c: 0xc9f0ff },
   f_lune: { of: ['seconde', 'voile'], n: 'Bénédiction lunaire', d: 'Seconde chance avec 3 cœurs, et tu restes intouchable bien plus longtemps après un coup', c: 0x9ff7e0 }
 };
 // armes forgées
 Object.assign(WEAPONS, {
-  f_infernal: { n: 'Hache infernale', dmg: 2.8, reach: 27, dur: 0.44 },
-  f_tempete: { n: 'Épée tempête', dmg: 1.9, reach: 31, dur: 0.3 },
-  f_crocs: { n: 'Crocs du vampire', dmg: 0.9, reach: 16, dur: 0.13 },
-  f_faucheuse: { n: 'Faux de la Moisson', dmg: 1.4, reach: 39, dur: 0.3, heal: 0.2 },
-  f_glaive: { n: 'Glaive du chevalier', dmg: 1.7, reach: 25, dur: 0.24 }
+  // v0.15 : dégâts baissés (flo trouvait les armes forgées trop fortes), à peine au-dessus de l'arme d'origine
+  f_infernal: { n: 'Hache infernale', dmg: 2.5, reach: 26, dur: 0.46 },
+  f_tempete: { n: 'Épée tempête', dmg: 1.65, reach: 30, dur: 0.32 },
+  f_crocs: { n: 'Crocs du vampire', dmg: 0.75, reach: 16, dur: 0.14 },
+  f_faucheuse: { n: 'Faux de la Moisson', dmg: 1.2, reach: 38, dur: 0.32, heal: 0.16 },
+  f_glaive: { n: 'Glaive du chevalier', dmg: 1.25, reach: 23, dur: 0.24 }
 });
 WEAPONS.faux.heal = 0.125;
 // les fusions existent comme pouvoirs (icône, nom, description), mais ne sortent jamais des coffres
 Object.keys(FUSIONS).forEach(id => { const f = FUSIONS[id]; UPG[id] = { n: f.n, d: f.d, c: f.c, p: 0, fu: 1, weapon: f.weapon }; });
 
+// consommables vendus par le marchand (une touche à part pour s'en servir)
+const CONS = {
+  potion: { n: 'Fiole de sang', d: 'Se garde dans ta besace (2 au maximum). Bois-la quand tu veux avec B ou le bouton Fiole : +1 cœur', c: 0xff5a6e, icon: 'potion', max: 2, add: 1, key: 'potions' },
+  bombe: { n: 'Deux bombes', d: 'Lance-les avec V ou le bouton Bombe. Elles explosent et cassent les murs fissurés (6 au maximum)', c: 0xffa040, icon: 'bomb', max: 6, add: 2, key: 'bombs' }
+};
 // tous les effets actifs : les fusions apportent aussi les effets de leurs ingrédients
 function effUps(run) {
   if (!run) return [];
@@ -85,6 +96,20 @@ LINES.mage = ["Deux pouvoirs, une seule flamme. Donne, et je forge.", "Le châte
 LINES.mageDone = ["Le creuset est froid. Reviens à l'étage suivant.", "Une seule fusion par étage, je te l'ai dit.", "Va, essaie ton nouveau jouet."];
 LINES.bossSign = ["Un panneau griffé : « Le gardien de l'étage est derrière cette porte. »", "Des lettres gravées au couteau : « Derrière : le gardien. Ne reviens pas en arrière. »", "« Ici dort le gardien de l'étage. » Quelqu'un a ajouté : « Il ne dort pas. »"];
 
+// icônes des pouvoirs de base ajoutés en v0.15
+Object.assign(ICONS, {
+  saut: P => { P.r(4, 6, 6, 5, '#7a4a2a').r(4, 10, 9, 2, '#4a2c1a').p(5, 7, '#a8704a'); for (let i = 0; i < 3; i++) P.l(5, 12 + i, 11, 12 + i, i % 2 ? '#9aa2c4' : '#dfe4f5'); P.l(13, 2, 13, 7, '#9fe8a0').l(11, 4, 13, 2, '#9fe8a0').l(15, 4, 13, 2, '#9fe8a0'); },
+  planeur: P => { P.t(8, 2, 1, 14, 15, 14, '#3d3a8a'); P.t(8, 4, 4, 13, 12, 13, '#5a5ab0'); P.l(8, 2, 8, 14, '#8a9aff'); P.e(8, 3, 1.6, 1.6, '#e2c3a0'); },
+  grimoire: P => { P.r(3, 5, 10, 9, '#6a2a1a').r(4, 6, 8, 7, '#8a3a2a').l(3, 13, 12, 13, '#e8dcc0'); P.e(8, 8, 2.2, 2.6, '#ff8a3a').p(8, 7, '#ffd76a'); P.t(6, 6, 10, 6, 8, 1, '#ff8a3a').p(8, 3, '#ffd76a'); },
+  sceau: P => { const c = '#9fdcff'; P.l(8, 1, 8, 15, c).l(1, 8, 15, 8, c).l(3, 3, 13, 13, c).l(13, 3, 3, 13, c); P.e(8, 8, 2, 2, '#e8f8ff'); P.p(8, 1, '#ffffff').p(8, 15, '#ffffff'); },
+  aura: P => { P.e(8, 8, 6.5, 6.5, '#b8862b').e(8, 8, 5, 5, null); P.e(8, 8, 2.6, 2.6, '#ffd76a').p(7, 7, '#fff7c0'); for (const [x, y] of [[8, 0], [8, 15], [0, 8], [15, 8]]) P.p(x, y, '#ffd76a'); },
+  marteau: P => { P.l(4, 14, 10, 6, '#7a4a2a').l(5, 14, 11, 6, '#4a2c1a'); P.r(7, 2, 8, 5, '#9aa2c4').r(7, 2, 8, 1, '#dfe4f5').r(13, 2, 2, 5, '#6d7396'); P.p(2, 12, '#fff07a').p(1, 10, '#fff07a').p(3, 15, '#fff07a'); },
+  regen: P => { P.e(8, 10, 4, 4, '#2fbf6a'); P.t(4, 10, 12, 10, 8, 1, '#2fbf6a'); P.e(8, 10, 2.4, 2.4, '#9ff7c0'); P.t(6, 10, 10, 10, 8, 5, '#9ff7c0'); P.p(8, 11, '#ffffff'); },
+  chance: P => { for (const [x, y] of [[5, 5], [11, 5], [5, 10], [11, 10]]) P.e(x, y, 2.8, 2.8, '#3e9a3a'); P.e(8, 7.5, 2, 2, '#6fd76a'); P.p(5, 4, '#9ff79a').p(11, 4, '#9ff79a'); P.l(8, 9, 10, 15, '#2a6a2a'); },
+  combo: P => { P.l(2, 13, 9, 2, '#dfe4f5').l(6, 14, 13, 3, '#ff9ad0').l(10, 15, 15, 6, '#dfe4f5'); P.p(9, 2, '#ffffff').p(13, 3, '#ffffff'); },
+  lance: P => { P.l(2, 14, 11, 5, '#7a4a2a').l(3, 14, 12, 5, '#4a2c1a'); P.t(10, 4, 14, 2, 12, 6, '#dfe4f5'); P.t(12, 1, 15, 1, 14, 4, '#f2f5ff'); P.l(9, 7, 11, 9, '#ffd76a'); },
+  lune: P => { P.e(8, 8, 6, 6, '#c8d8ff'); P.e(10.5, 6.5, 5, 5, null); P.p(4, 6, '#ffffff'); P.e(12, 12, 1.5, 2, '#ff5a6e'); }
+});
 // ---------- Pixel art : mage, creuset, fruit céleste, panneau du boss ----------
 function makeFusionArt(scene) {
   makeFusionIcons(scene);
@@ -200,7 +225,7 @@ const FusionMixin = {
 class FusionScene extends Phaser.Scene {
   constructor() { super('Fusion'); }
   create() {
-    this.ctl = new Ctl(this); this.ctl.prime(); this.game.events.emit('hush'); this.game.events.emit('uncard'); document.body.classList.add('nopause');
+    this.ctl = new Ctl(this); this.ctl.prime(); this.game.events.emit('hush'); this.game.events.emit('uncard'); document.body.classList.add('nopause', 'menu');
     uiCam(this); centerWide(this); this.add.rectangle(480, 270, 3000, 540, 0x07060f, 0.92);
     this.add.text(480, 34, 'Le Mage Fusionneur', { fontFamily: TFONT, fontSize: '28px', fontStyle: '700', color: '#e0c8ff' }).setOrigin(0.5).setShadow(0, 0, '#b05cff', 10, true, true);
     const g = this.add.graphics(); TalkScene.prototype.ornament.call(this, g, 480, 58, 560, 0xc898ff, 0.85);
@@ -236,7 +261,11 @@ class FusionScene extends Phaser.Scene {
     this.input.on('wheel', (pt, o, dx, dy) => this.setScroll(this.scroll + dy * 0.5));
     this.back = this.add.text(480, 480, 'Retour', { fontFamily: FONT, fontSize: '18px', color: '#cfc8f0', padding: { x: 14, y: 4 } }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     this.back.on('pointerdown', () => this.close());
-    this.msg = this.add.text(480, 514, this.nOk ? 'Touche une recette possible, puis touche-la encore pour fusionner.' : 'Aucune fusion possible pour l\'instant : il te faut les 2 pouvoirs d\'une recette.', { fontFamily: FONT, fontSize: '14px', color: '#ffd76a' }).setOrigin(0.5);
+    // gros bouton ✕ en haut à droite + le bouton Roulade devient « Retour » : on peut toujours repartir
+    const xb = this.add.text(870, 34, '✕', { fontFamily: FONT, fontSize: '30px', color: '#efeaff', backgroundColor: '#2a1f44', padding: { x: 12, y: 2 } }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    xb.on('pointerdown', () => this.close());
+    this.rollB = document.querySelector('#touch .o'); if (this.rollB) { this.rollTxt = this.rollB.textContent; this.rollB.textContent = 'Retour'; }
+    this.msg = this.add.text(480, 514, this.nOk ? 'Touche une recette possible, puis touche-la encore pour fusionner.' : 'Aucune fusion possible pour l\'instant. Touche Retour ou ✕ pour partir.', { fontFamily: FONT, fontSize: '14px', color: '#ffd76a' }).setOrigin(0.5);
     if (!IS_TOUCH) this.msg.setText(this.nOk ? 'Flèches pour choisir, Entrée ou X pour fusionner, Échap pour partir.' : 'Aucune fusion possible pour l\'instant : il te faut les 2 pouvoirs d\'une recette.');
     this.sel = this.nOk ? 0 : this.rows.length; this.busy = false; this.refresh();
   }
@@ -266,14 +295,14 @@ class FusionScene extends Phaser.Scene {
       this.input.on('pointerdown', () => this.ready && this.close()); this.input.keyboard.on('keydown', () => this.ready && this.close());
     } });
   }
-  close() { if (this.closed) return; this.closed = true; document.body.classList.remove('nopause'); this.scene.stop(); this.scene.resume('Game'); }
+  close() { if (this.closed) return; this.closed = true; if (this.rollB) this.rollB.textContent = this.rollTxt || 'Roulade'; document.body.classList.remove('nopause', 'menu'); this.scene.stop(); this.scene.resume('Game'); }
   update() {
     this.ctl.update();
     if (this.busy) { if (this.ready && (Touch.attack || Touch.jump || Touch.act || this.ctl.pressed('confirm') || this.ctl.pressed('act'))) this.close(); return; }
     const n = this.rows.length + 1;
-    if (this.ctl.pressed('back') || this.ctl.pressed('roll')) return this.close();
+    if (this.ctl.pressed('back') || this.ctl.pressed('roll') || this.ctl.pressed('pause')) return this.close();
     if (this.ctl.pressed('up')) { this.sel = (this.sel + n - 1) % n; Snd.sfx('select'); this.refresh(); }
     if (this.ctl.pressed('down')) { this.sel = (this.sel + 1) % n; Snd.sfx('select'); this.refresh(); }
-    if (this.ctl.pressed('confirm') || this.ctl.pressed('act')) { if (this.sel === this.rows.length) this.close(); else this.fuse(); }
+    if (this.ctl.pressed('confirm') || this.ctl.pressed('act')) { if (this.sel === this.rows.length || !this.nOk) this.close(); else this.fuse(); }
   }
 }
