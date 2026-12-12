@@ -97,6 +97,18 @@ const Snd = {
       case 'bubble': for (let i = 0; i < 4; i++) { const f = 160 + Math.random() * 180; this.tone('sine', f, f * 2.4, 0.07, 0.05, i * (0.1 + Math.random() * 0.12)); } break;
       case 'page': this.noise(0.18, 0.06, 'highpass', 3000, 1800); this.noise(0.12, 0.04, 'highpass', 2600, 2000, 0.2); break;
       case 'clock': this.tone('square', 1700, 1650, 0.02, 0.03); this.tone('square', 1300, 1280, 0.02, 0.03, 0.5); break;
+      // ---------- v0.22 : nouveaux gardiens ----------
+      case 'skitter': for (let i = 0; i < 9; i++) this.noise(0.025, 0.06, 'highpass', 2600 + Math.random() * 2000, 1800, i * (0.03 + Math.random() * 0.03)); break;
+      case 'moan': this.wob('sine', 150 + Math.random() * 30, 1.8, 0.07, 2.5, 700); this.wob('triangle', 225, 1.6, 0.03, 3.2, 900); this.noise(1.4, 0.03, 'bandpass', 500, 300); break;
+      case 'gulp': this.tone('sine', 260, 60, 0.28, 0.16); this.noise(0.25, 0.1, 'lowpass', 600, 120); this.tone('sine', 120, 50, 0.2, 0.08, 0.18); break;
+      case 'flap': this.noise(0.09, 0.12, 'lowpass', 900, 200); this.noise(0.09, 0.1, 'lowpass', 800, 200, 0.14); break;
+      case 'scream': this.noise(1.3, 0.12, 'bandpass', 1400, 3200); this.wob('sawtooth', 820, 1.4, 0.035, 11, 2600); this.wob('sawtooth', 1230, 1.2, 0.02, 9, 3400); break;
+      case 'giggle': [880, 830, 790, 740, 700].forEach((f, i) => this.tone('sine', f * 1.02, f, 0.09, 0.04, i * 0.09)); this.noise(0.5, 0.02, 'highpass', 3000, 2000); break;
+      case 'musicbox': [76, 79, 83, 81, 79, 76, 74, 76].forEach((m, i) => { const f = this.mtof(m) * (1 + (Math.random() - 0.5) * 0.012); this.tone('sine', f, f, 0.6, 0.035, i * 0.2); this.tone('sine', f * 2.01, f * 2, 0.3, 0.01, i * 0.2); }); break;
+      case 'snip': this.noise(0.05, 0.14, 'highpass', 4000, 2500); this.tone('square', 2400, 1800, 0.04, 0.03); this.noise(0.05, 0.12, 'highpass', 4500, 3000, 0.09); break;
+      case 'crack': this.noise(0.12, 0.14, 'highpass', 3200, 1200); this.tone('square', 1900, 600, 0.06, 0.04); break;
+      case 'ink': this.noise(0.4, 0.1, 'lowpass', 500, 90); this.tone('sine', 90, 45, 0.4, 0.08); break;
+      case 'whip': this.noise(0.16, 0.12, 'bandpass', 600, 3800); this.tone('sine', 300, 900, 0.1, 0.04); break;
       case 'bell': this.tone('sine', 98, 97, 3.2, 0.06); this.tone('sine', 196.5, 196, 2.6, 0.03); this.tone('sine', 293, 292, 1.8, 0.015); break;
       case 'soul': [523, 659, 988].forEach((f, i) => this.tone('sine', f, f * 1.01, 0.5, 0.035, i * 0.08)); this.noise(0.5, 0.03, 'bandpass', 2400, 900); break;
       case 'climb': this.noise(0.06, 0.05, 'bandpass', 900, 500); this.tone('sawtooth', 140, 120, 0.06, 0.015); break;

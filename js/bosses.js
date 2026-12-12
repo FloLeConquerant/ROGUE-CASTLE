@@ -429,7 +429,7 @@ class GeolierRig extends Rig {
   }
 }
 
-function makeBossRig(scene, e) { return (e.kind === 'bourreau' || e.kind === 'cuisinier' || e.kind === 'roi') ? new BourreauRig(scene, e) : e.kind === 'ratroi' ? new RatKingRig(scene, e) : new GeolierRig(scene, e); }
+function makeBossRig(scene, e) { if (typeof BOSS3_RIGS !== 'undefined' && BOSS3_RIGS[e.kind]) return new BOSS3_RIGS[e.kind](scene, e); return (e.kind === 'bourreau' || e.kind === 'cuisinier' || e.kind === 'roi') ? new BourreauRig(scene, e) : e.kind === 'ratroi' ? new RatKingRig(scene, e) : new GeolierRig(scene, e); }
 
 // ---------- Tenues des boss selon le décor ----------
 function makeBossSkins(scene) {

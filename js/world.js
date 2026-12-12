@@ -220,7 +220,7 @@ function genFloor(seed, floor) {
   for (const r of rooms) {
     r.w = 24;
   }
-  const B = FLOOR_BOSS[Math.min(10, floor)] || FLOOR_BOSS[1];
+  const B = typeof pickFloorBoss === 'function' ? pickFloorBoss(seed, floor) : (FLOOR_BOSS[Math.min(10, floor)] || FLOOR_BOSS[1]);
   return FLOORS[key] = { rooms, seed, floor, theme: themeIdOf(floor), bossKind: B.kind, bossSkin: B.skin, bossName: B.name, bossMega: !!B.mega, bossFinal: !!B.final };
 }
 
