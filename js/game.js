@@ -19,7 +19,7 @@ class GameScene extends Phaser.Scene {
     if (!rs.v) Meta.add('rooms') ; rs.v = 1;
     const info = this.info = buildRoom(this.fl, this.room);
     const W = this.W = info.w * TS, H = this.H = RH * TS;
-    this.dead = false; this.leaving = false; this.boss = null;
+    this.dead = false; this.leaving = false; this.arenaOut = false; this.boss = null;
     this.registry.set('boss', null); this.registry.set('combo', 0); this.combo = 0; this.comboT = 0;
     const cam = this.cameras.main;
     // caméra fixe : toute la salle tient à l'écran
@@ -439,10 +439,10 @@ class GameScene extends Phaser.Scene {
     if (!e.boss) { e.setVelocity(dir * knock, e.body.allowGravity ? (knock > 200 ? -140 : -60) : 0); e.kb = knock > 200 ? 0.45 : 0.18; if (e.state === 'lunge') { e.state = 'stun'; e.st = 0.6; } if (e.kind === 'bat') e.state = 'fly'; if (e.state === 'wind') { e.state = 'walk'; e.cd = 0.4; } }
     this.fx.explode(5, e.x, e.y);
     if (!e.boss) { const bs = e.bs || e.scaleX; e.bs = bs; this.tweens.killTweensOf(e); this.tweens.add({ targets: e, scaleX: bs * 1.3, scaleY: bs * 0.75, duration: 60, yoyo: true, onComplete: () => e.active && e.setScale(bs) }); }
-    Snd.sfx('hit'); if (!e.boss && e.hp > 0) { const hs = { rat: 'rat_squeak', bat: 'bat_screech', skel: 'skel_rattle', fou: 'fou_scream', lant: 'lant_hum', garg: 'garg_stone' }[e.kind]; if (hs) Snd.sfx(hs); } this.hitStop(e.boss ? 35 : 55); this.cameras.main.shake(70, 0.004);
+    Snd.sfx('hit'); if (!e.boss && e.hp > 0) { const hs = { rat: 'rat_squeak', bat: 'bat_screech', skel: 'skel_rattle', fou: 'fou_scream', lant: 'lant_hum', garg: 'garg_stone' }[e.kind]; if (hs) Snd.sfx(hs); } this.hitStop(e.boss ? 30 : 45); if (!crit) this.cameras.main.shake(40, 0.0015);
     const n = this.add.text(e.x + Phaser.Math.Between(-6, 6), e.y - 12, String(Math.max(1, Math.round(dmg * 10))) + (crit ? '!' : ''), { fontFamily: FONT, fontSize: crit ? '12px' : '9px', color: crit ? '#ff9a3a' : dmg >= 1.5 ? '#ffd76a' : '#ffffff', stroke: '#0b0a14', strokeThickness: 2.5 }).setOrigin(0.5).setResolution(4).setDepth(41);
     this.tweens.add({ targets: n, y: n.y - 16, alpha: 0, duration: 650, ease: 'Cubic.Out', onComplete: () => n.destroy() });
-    if (crit) { this.cameras.main.shake(110, 0.007); Snd.sfx('crit'); this.tweens.add({ targets: n, scale: { from: 1.6, to: 1 }, duration: 200 }); }
+    if (crit) { Snd.sfx('crit'); this.tweens.add({ targets: n, scale: { from: 1.6, to: 1 }, duration: 200 }); }
     if (e.boss && e.state === 'sleep') this.wakeBoss(e);
     if (e.boss) { this.registry.set('boss', { name: e.bname, hp: Math.max(0, e.hp), max: e.maxhp }); Snd.sfx(BOSS3[e.kind] ? BOSS3[e.kind].hurt : e.kind === 'ratroi' ? 'rr_squeal' : e.kind === 'geolier' ? 'ge_clank' : 'bo_grunt'); }
     if (e.hp <= 0) this.killEnemy(e);
@@ -868,6 +868,7 @@ class GameScene extends Phaser.Scene {
     Save.save();
   }
   die(src) {
+    if (this.run.arena && this.arenaLose) return this.arenaLose();
     this.dead = true; document.body.classList.remove('ladder');
     const p = this.player; p.setTint(0xff4060); p.setVelocity(0, -220); p.body.checkCollision.none = false;
     Snd.stop(); Snd.sfx('die'); { const bt = document.querySelector('button.a'); if (bt) bt.textContent = 'Épée'; }
@@ -920,7 +921,7 @@ class GameScene extends Phaser.Scene {
     e.ai = (typeof BOSS_AI !== 'undefined' && BOSS_AI[e.skin]) || null;
     if (e.ai && BOSS_HP[f] && !(typeof BOSS3 !== 'undefined' && BOSS3[kind])) e.hp = BOSS_HP[f];
     e.agg = 1 + Math.max(0, f - 3) * 0.04;
-    e.setDepth(19); e.boss = true; e.kind = kind; e.maxhp = e.hp; e.state = 'intro'; e.st = 1.6; e.face = fromL ? -1 : 1; e.coins = 25 + f * 3; e.t = 0; e.kb = 0; e.cd = 0;
+    e.setDepth(19); e.boss = true; e.kind = kind; e.maxhp = e.hp; e.state = 'intro'; e.st = 1.6; e.face = fromL ? -1 : 1; e.coins = this.run.arena ? 0 : 25 + f * 3; e.t = 0; e.kb = 0; e.cd = 0;
     e.state = 'sleep'; e.st = 99;
     this.boss = e; this.minions = [];
     e.rig = makeBossRig(this, e);
@@ -965,6 +966,7 @@ class GameScene extends Phaser.Scene {
     (this.bossLights || []).forEach(b => { if (!b.lit) { b.lit = true; const fl = this.add.image(b.x, FLY - (b.big ? 30 : 22), 'flame').setOrigin(0.5, 1).setScale(b.big ? 2.4 : 1.6).setDepth(5); } });
     if (this.heartT) this.heartT.remove();
     e.harmless = false; e.state = 'intro'; e.st = 1.6;
+    if (typeof markBossSeen === 'function') markBossSeen(e.skin || e.kind);
     const kind = e.kind, f = this.run.floor;
     if (this.bossDark) { this.tweens.add({ targets: this.bossDark, alpha: 0, duration: 900, onComplete: () => this.bossDark && this.bossDark.destroy() }); }
     this.cameras.main.flash(200, 255, 60, 40); this.cameras.main.shake(600, 0.008);
@@ -1150,6 +1152,7 @@ class GameScene extends Phaser.Scene {
     });
   }
   bossDefeated(e) {
+    if (this.run.arena && this.arenaWin) return this.arenaWin(e);
     this.rs.h = 1; this.boss = null; this.registry.set('boss', null);
     this.hazards.getChildren().forEach(h => h.g && h.g.destroy()); this.hazards.clear(true, true);
     (this.minions || []).forEach(m => { if (m.active && !m.dead) { m.dead = true; this.fx.explode(8, m.x, m.y); this.shatter && this.shatter(m); m.destroy(); } });

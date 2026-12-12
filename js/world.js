@@ -26,6 +26,7 @@ const Save = {
     try { this.data = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { this.data = null; }
     this.data = Object.assign(this.fresh(), this.data || {});
     if (!Array.isArray(this.data.unlocked)) this.data.unlocked = BASE_POWERS.slice();
+    if (typeof fixColiseeSave === 'function') fixColiseeSave(this.data, true);
     return this.data;
   },
   save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.data)); } catch (e) { } },
@@ -124,7 +125,7 @@ const WEAPONS = {
   faux: { n: 'Faux du fossoyeur', dmg: 1.15, reach: 36, dur: 0.32 },
   lance: { n: 'Lance du garde', dmg: 1.1, reach: 32, dur: 0.28 }
 };
-const isUnlocked = k => !UPG[k].fu && (!UPG[k].s || (Save.data && Save.data.unlocked.includes(k)));
+const isUnlocked = k => !UPG[k].fu && !UPG[k].arm && (!UPG[k].s || (Save.data && Save.data.unlocked.includes(k)));
 function availableUpgrades(owned) {
   return Object.keys(UPG).filter(k => isUnlocked(k) && (UPG[k].stack || !owned.includes(k)));
 }

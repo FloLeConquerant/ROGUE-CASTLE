@@ -31,6 +31,8 @@ Object.assign(BOSS_AI, { araignee: 'araignee', pendu: 'pendu', glouton: 'glouton
 // choix du boss d'un étage : fixe pour une partie (même graine), au hasard d'une partie à l'autre
 function pickFloorBoss(seed, floor) {
   const f = Math.min(10, floor), pool = [FLOOR_BOSS[f] || FLOOR_BOSS[1]].concat(NEW_BOSSES[f] || []);
+  const ar = typeof Save !== 'undefined' && Save.data && Save.data.run && Save.data.run.arena && Save.data.run.seed === seed ? Save.data.run.arena : null;
+  if (ar) { const b = pool.find(p => (p.skin || p.kind) === ar); if (b) return b; }
   if (typeof window !== 'undefined' && window.BOSS_FORCE) { const b = pool.find(p => p.kind === window.BOSS_FORCE || p.skin === window.BOSS_FORCE); if (b) return b; }
   const h = Math.imul((seed | 0) ^ 0x5bd1e995, 2654435761 + f * 40503) >>> 0;
   return pool[((h >>> 11) ^ (h & 2047)) % pool.length];

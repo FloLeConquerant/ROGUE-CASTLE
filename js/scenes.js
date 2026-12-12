@@ -47,7 +47,7 @@ function centerWide(scene) { uiCam(scene); scene.cameras.main.setScroll(-(LW(sce
 class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
   create() {
-    makeAllTextures(this); makeFusionArt(this); makeBoss2Art(this); makeBossDecoArt(this); makeBoss3Art(this);
+    makeAllTextures(this); makeFusionArt(this); makeBoss2Art(this); makeBossDecoArt(this); makeBoss3Art(this); makeColiseeArt(this);
     Save.load(); Snd.on = Save.data.sound; Snd.volM = (Save.data.volM ?? 10) / 10; Snd.volS = (Save.data.volS ?? 10) / 10;
     const go = () => { const l = document.getElementById('loading'); if (l) l.remove(); this.scene.launch('Talk'); this.scene.start('Title'); };
     if (document.fonts && document.fonts.load) Promise.race([Promise.all([document.fonts.load('16px "Pixelify Sans"'), document.fonts.load('700 16px "Cinzel"')]), new Promise(r => setTimeout(r, 2500))]).then(go, go);
@@ -98,7 +98,7 @@ class TitleScene extends Phaser.Scene {
     this.add.text(240, Math.min(266, 276 - top - 8), touch ? '' : 'ZQSD ou flèches : bouger · Espace : sauter · Clic gauche : épée · Clic droit : roulade · E : action\nChanger les touches : menu « Paramètres »', { fontFamily: FONT, fontSize: '8px', color: '#b9b0e0', stroke: '#0b0a14', strokeThickness: 3, align: 'center', lineSpacing: 2 }).setOrigin(0.5, 1).setResolution(3);
     if (d.souls || d.deaths) this.add.text(8, top + 6, (d.souls || 0) + ' âmes · ' + d.deaths + ' morts' + (d.wins ? ' · ' + d.wins + ' victoire' + (d.wins > 1 ? 's' : '') : ''), { fontFamily: FONT, fontSize: '7px', color: '#8f86b8' }).setResolution(3);
     this.keysBox = null;
-    this.add.text(472, top + 6, 'v0.22', { fontFamily: FONT, fontSize: '8px', color: '#6a6290' }).setOrigin(1, 0).setResolution(3);
+    this.add.text(472, top + 6, 'v0.23', { fontFamily: FONT, fontSize: '8px', color: '#6a6290' }).setOrigin(1, 0).setResolution(3);
     Snd.play('title');
     cam.fadeIn(500, 0, 0, 0);
   }
@@ -124,7 +124,7 @@ class TitleScene extends Phaser.Scene {
 
 class HubScene extends Phaser.Scene {
   constructor() { super('Hub'); }
-  init(data) { this.fromCastle = !!(data && data.fromCastle); }
+  init(data) { this.fromCastle = !!(data && data.fromCastle); this.fromCol = !!(data && data.fromColisee); }
   create() {
     document.body.classList.remove('hasBomb', 'hasPot', 'menu');
     this.entering = false; this.sayT = 0; this.tipHold = 0; this.bubbleT = null;
@@ -160,7 +160,10 @@ class HubScene extends Phaser.Scene {
     this.chest = this.add.image(this.chestX, 240, d.hubChest ? 'chestOpen' : 'chest').setOrigin(0.5, 1).setScale(1.3).setDepth(9).setTint(0xffe2a8);
     if (!d.hubChest) { this.chestGlow = this.add.image(this.chestX, 232, 'glow').setTint(0xffd76a).setAlpha(0.35).setBlendMode('ADD').setDepth(8); this.tweens.add({ targets: this.chestGlow, alpha: 0.15, duration: 700, yoyo: true, repeat: -1 }); }
     this.fx = this.add.particles(0, 0, 'px', { speed: { min: 30, max: 120 }, lifespan: 500, scale: { start: 1, end: 0 }, gravityY: 200, tint: 0xffd76a, emitting: false }).setDepth(30);
-    this.initPlayer(this.fromCastle ? 410 : 200, 228); if (this.fromCastle) this.ps.face = -1;
+    // passage vers le Colisée des âmes, à gauche de la crypte (v0.23)
+    this.add.image(18, 240, 'colArch').setOrigin(0.5, 1).setDepth(4);
+    { const g = this.add.image(18, 214, 'glow').setTint(0xff6a3a).setAlpha(0.35).setScale(0.9).setBlendMode('ADD').setDepth(25); this.tweens.add({ targets: g, alpha: 0.18, duration: 700, yoyo: true, repeat: -1 }); }
+    this.initPlayer(this.fromCastle ? 410 : this.fromCol ? 34 : 200, 228); if (this.fromCastle) this.ps.face = -1;
     this.physics.add.collider(this.player, ground);
     this.game.events.emit('hush'); this.game.events.emit('uncard');
     this.time.delayedCall(800, () => this.say(this.greeting()));
@@ -190,6 +193,7 @@ class HubScene extends Phaser.Scene {
     let verb = null, act = null;
     if (!d.hubChest && Math.abs(p.x - this.chestX) < 18) { verb = 'Ouvrir'; act = () => this.openHubChest(); }
     else if (p.x > 404) { verb = 'Entrer'; act = () => this.enter(); }
+    else if (p.x < 34) { verb = 'Colisée'; act = () => this.toColisee(); }
     else if (Math.abs(p.x - this.altarX) < 30) { verb = 'Âmes'; act = () => { this.scene.pause(); this.scene.launch('Souls'); }; }
     else if (Math.abs(p.x - this.keeper.x) < 20) { verb = 'Parler'; act = () => this.say(pick(Math.random, LINES.keeper)); }
     if (act && this.ctl.pressed('act')) act();
@@ -213,6 +217,10 @@ class HubScene extends Phaser.Scene {
     this.player.body.setVelocity(0, 0);
     this.time.delayedCall(350, () => { this.scene.pause(); this.scene.launch('Roulette', { final: id, back: 'Hub' }); });
   }
+  toColisee() {
+    if (this.entering) return; this.entering = true; Snd.sfx('door');
+    this.cameras.main.fadeOut(400, 0, 0, 0); this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Colisee'));
+  }
   enter() {
     if (this.entering) return; this.entering = true;
     const d = Save.data;
@@ -225,7 +233,7 @@ class HubScene extends Phaser.Scene {
       this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Game'));
       return;
     }
-    d.run = { seed: (Math.random() * 1e9) | 0, floor: 1, hearts: 3, maxHearts: 3, ups: [], weapon: 'epee', room: 0, entry: 'start', rooms: {} };
+    d.run = { seed: (Math.random() * 1e9) | 0, floor: 1, hearts: 3, maxHearts: 3, ups: [], weapon: (d.startWeapon && WEAPONS[d.startWeapon]) ? d.startWeapon : 'epee', room: 0, entry: 'start', rooms: {} };
     d.pending.forEach(u => applyPower(d.run, u));
     d.pending = []; d.hubChest = false; d.coins = 0; d.prevBest = d.best || 0; Save.save();
     this.game.events.emit('hush');
@@ -647,7 +655,7 @@ function drawMap(g, run, cx, cy, cw, ch, gap, halfW, halfH) {
 
 class PauseScene extends Phaser.Scene {
   constructor() { super('Pause'); }
-  init(data) { this.hub = data && data.hub; }
+  init(data) { this.hub = data && data.hub; this.back = data && data.back; }
   create() {
     this.ctl = new Ctl(this); this.ctl.prime();
     centerWide(this); this.add.rectangle(480, 270, 3000, 540, 0x07060f, 0.85);
@@ -671,10 +679,11 @@ class PauseScene extends Phaser.Scene {
       { label: () => this.hub ? 'Retour à l\'accueil' : 'Menu d\'accueil (partie gardée)', act: () => this.quit() }
     ], { gap: 27, size: 19, res: 1 });
   }
-  close() { Snd.sfx('close'); this.scene.stop(); this.scene.resume(this.hub ? 'Hub' : 'Game'); }
+  close() { Snd.sfx('close'); this.scene.stop(); this.scene.resume(this.back || (this.hub ? 'Hub' : 'Game')); }
   quit() {
+    if (Save.data.run && Save.data.run.arena) { Save.data.run = Save.data.runStash || null; delete Save.data.runStash; }
     Save.save(); Snd.stop(); document.body.classList.remove('ladder');
-    ['Game', 'UI', 'Hub'].forEach(k => { if (this.scene.isActive(k) || this.scene.isPaused(k)) this.scene.stop(k); });
+    ['Game', 'UI', 'Hub', 'Colisee'].forEach(k => { if (this.scene.isActive(k) || this.scene.isPaused(k)) this.scene.stop(k); });
     this.scene.start('Title');
   }
   update() { this.ctl.update(); if (this.ctl.pressed('back')) return this.close(); this.menu.update(this.ctl); }
@@ -786,6 +795,6 @@ class VictoryScene extends Phaser.Scene {
     physics: { default: 'arcade', arcade: { gravity: { y: 900 }, tileBias: 20, debug: false } },
     input: { gamepad: true, activePointers: 3 },
     audio: { noAudio: true },
-    scene: [BootScene, TitleScene, HubScene, GameScene, UIScene, PauseScene, DeathScene, VictoryScene, RouletteScene, TalkScene, SoulScene, AchScene, IntroScene, FusionScene, EndScene, SettingsScene, CollectionScene]
+    scene: [BootScene, TitleScene, HubScene, GameScene, UIScene, PauseScene, DeathScene, VictoryScene, RouletteScene, TalkScene, SoulScene, AchScene, IntroScene, FusionScene, EndScene, SettingsScene, CollectionScene, ColiseeScene, ArmoryScene, ArenaScene]
   });
 })();

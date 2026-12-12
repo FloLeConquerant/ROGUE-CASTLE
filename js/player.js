@@ -60,7 +60,7 @@ const PlayerMixin = {
   },
   updatePlayer(dt) {
     const p = this.player, c = this.ctl, b = p.body, st = this.ps;
-    st.inv = Math.max(0, st.inv - dt); st.rollCd -= dt; st.atkCd -= dt; st.coy -= dt; st.buf -= dt; st.drop -= dt; st.lock -= dt; st.comboT -= dt;
+    st.inv = Math.max(0, st.inv - dt); st.ladCd = (st.ladCd || 0) - dt; st.rollCd -= dt; st.atkCd -= dt; st.coy -= dt; st.buf -= dt; st.drop -= dt; st.lock -= dt; st.comboT -= dt;
     const onG = this.onGround();
     // bruits de pas, d'atterrissage (v0.18)
     if (onG && !st.wasG && (st.fallV || 0) > 260) { Snd.sfx('land'); if (this.dustFx) { this.dustFx.explode(5, p.x - 6, b.bottom); this.dustFx.explode(5, p.x + 6, b.bottom); } }
@@ -72,12 +72,18 @@ const PlayerMixin = {
     // échelles : saut/haut pour monter, bas pour descendre, gauche/droite pour lâcher
     if (!st.climb && this.ladderAt && st.rolling <= 0) {
       const l = this.ladderAt();
-      if (l && (c.cur.up || (c.cur.jump && !onG && b.velocity.y > -60) || (c.cur.down && onG && b.bottom <= l.top + 3 && l.top > 0))) this.grabLadder(l);
+      if (l && !(st.ladCd > 0) && (c.cur.up || (c.cur.jump && !onG && b.velocity.y > -60 && !st.jumping) || (c.cur.down && onG && b.bottom <= l.top + 3 && l.top > 0))) this.grabLadder(l);
     }
     { const lad = !!(st.climb || (this.ladderAt && this.ladderAt())); if (lad !== this.ladShown) { this.ladShown = lad; document.body.classList.toggle('ladder', lad); } }
     if (st.climb) {
       const l = st.climb; st.drop = 0.1; st.buf = 0;
-      const vy = (c.cur.jump || c.cur.up) ? -78 : c.cur.down ? 90 : 0;
+      // Saut : on saute hors de l'échelle (v0.23), dans la direction tenue
+      if (c.pressed('jump')) {
+        st.climb = null; b.setAllowGravity(true); st.ladCd = 0.4; st.drop = 0;
+        if (dir) st.face = dir; p.setVelocityX(dir * 120); this.doJump(330); st.jumping = false;
+        this.pglow.setPosition(p.x, p.y); return;
+      }
+      const vy = c.cur.up ? -78 : c.cur.down ? 90 : 0;
       if (vy) { st.climbT = (st.climbT || 0) - dt; if (st.climbT <= 0) { st.climbT = 0.32; Snd.sfx('climb'); } }
       p.x = Phaser.Math.Linear(p.x, l.x, 0.4); p.setVelocity(0, vy);
       st.anim += Math.abs(vy) * dt * 0.12; p.setTexture(Math.floor(st.anim) % 2 ? 'k_jump' : 'k_fall'); p.setFlipX(Math.floor(st.anim) % 2 === 0);
